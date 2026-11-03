@@ -77,7 +77,7 @@ import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 
 private const val FILTER_FALLBACK_MIN_PRICE = 100000f
 private const val FILTER_FALLBACK_MAX_PRICE = 500000000f
-private const val AMENITY_ICON_BASE_URL = "https://d1dp1oh0ra5b0z.cloudfront.net/img/amenities/"
+private const val AMENITY_ICON_BASE_URL = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/amenities/"
 
 data class UiFilterOption(
     val id: String,

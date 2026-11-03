@@ -300,7 +300,7 @@ fun EditProfileScreen(navController: NavController) {
                     } else {
                         val userImgUrl = userProfile?.profilePicture
                             ?.takeIf { it.isNotBlank() }
-                            ?.let { "https://d1dp1oh0ra5b0z.cloudfront.net/img/user/$it" }
+                            ?.let { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/user/$it" }
 
                         Image(
                             painter = rememberAsyncImagePainter(
@@ -324,7 +324,7 @@ fun EditProfileScreen(navController: NavController) {
                                 val currentImage = cropImageUri?.value
                                     ?: userProfile?.profilePicture
                                         ?.takeIf { it.isNotBlank() }
-                                        ?.let { "https://d1dp1oh0ra5b0z.cloudfront.net/img/user/$it" }
+                                        ?.let { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/user/$it" }
                                 navController.currentBackStackEntry?.savedStateHandle?.set(
                                     "current_profile_image",
                                     currentImage

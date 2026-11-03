@@ -1,15 +1,25 @@
 package com.app.propertyfinder.screen.agent
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -18,8 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -31,8 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,12 +56,16 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.app.propertyfinder.R
 import com.app.propertyfinder.api.viewmodel.UserViewModel
+import com.app.propertyfinder.ui.components.AppImage
 import com.app.propertyfinder.ui.components.AppTextBold
-import com.app.propertyfinder.ui.components.SearchTopBar
 import com.app.propertyfinder.ui.components.AppTextRegular
 import com.app.propertyfinder.ui.theme.Background
+import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
+import com.app.propertyfinder.ui.theme.MolumulkCharcoal
+import com.app.propertyfinder.ui.theme.MolumulkDimens
+import com.app.propertyfinder.ui.theme.MolumulkMutedSlate
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import com.app.propertyfinder.ui.theme.PropertyFinderTheme
-import com.app.propertyfinder.ui.theme.PrimaryColor
 
 fun isWithinMonths(dateString: String?, months: Int): Boolean {
     if (dateString.isNullOrBlank()) return false
@@ -70,6 +88,7 @@ fun TrackRecords(navController: NavHostController, agentId: String) {
     val agentProfile = agentProfileState.data?.data
     val trackRecords = agentProfile?.trackRecords.orEmpty()
     val isLoading = agentProfileState.isLoading
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(agentId) {
         if (agentId.isNotBlank()) {
@@ -79,7 +98,7 @@ fun TrackRecords(navController: NavHostController, agentId: String) {
 
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
-    var selectedFilter by remember { mutableStateOf("Last 12 Months") }
+    var selectedFilter by remember { mutableStateOf("All") }
 
     val filteredRecords = remember(searchQuery, selectedFilter, trackRecords) {
         trackRecords.filter { item ->
@@ -108,26 +127,84 @@ fun TrackRecords(navController: NavHostController, agentId: String) {
     Scaffold(
         topBar = {
             if (isSearchActive) {
-                SearchTopBar(
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = { searchQuery = it },
-                    isSearchActive = isSearchActive,
-                    onBackClick = {
-                        isSearchActive = false
-                        searchQuery = ""
+                TopAppBar(
+                    title = {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 8.dp),
+                            shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius),
+                            border = BorderStroke(1.dp, MolumulkBorderDivider),
+                            color = Color.White
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.search,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MolumulkMutedSlate
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    cursorBrush = SolidColor(MolumulkPrimaryCoralRed),
+                                    textStyle = TextStyle(
+                                        fontSize = 14.sp,
+                                        color = MolumulkCharcoal,
+                                        fontWeight = FontWeight.W500
+                                    ),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
+                                    modifier = Modifier.weight(1f),
+                                    decorationBox = { innerTextField ->
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            if (searchQuery.isEmpty()) {
+                                                AppTextRegular(
+                                                    text = "Search here",
+                                                    color = MolumulkMutedSlate,
+                                                    fontSize = 14.sp
+                                                )
+                                            }
+                                            innerTextField()
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     },
-                    onSearchDone = {}
+                    navigationIcon = {
+                        IconButton(onClick = {
+                            isSearchActive = false
+                            searchQuery = ""
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MolumulkCharcoal
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Background)
                 )
             } else {
-                // Normal Top Bar
                 CenterAlignedTopAppBar(
-                    title = { AppTextBold(text = "Track records", fontSize = 20.sp) },
+                    title = { AppTextBold(text = "Track records", fontSize = 18.sp, color = MolumulkCharcoal) },
                     navigationIcon = {
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(
                                 imageVector = Icons.Default.ArrowBack,
                                 contentDescription = "Back",
-                                tint = Color.Black
+                                tint = MolumulkCharcoal
                             )
                         }
                     },
@@ -136,7 +213,7 @@ fun TrackRecords(navController: NavHostController, agentId: String) {
                             Icon(
                                 imageVector = ImageVector.vectorResource(id = R.drawable.search),
                                 contentDescription = "Search",
-                                tint = Color.Black
+                                tint = MolumulkCharcoal
                             )
                         }
                     },
@@ -152,12 +229,12 @@ fun TrackRecords(navController: NavHostController, agentId: String) {
                 .padding(paddingValues)
         ) {
             // Filter Chips
-           /* if (!isSearchActive) {
+            if (!isSearchActive) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(listOf("Last 12 Months", "Last 2 Years", "Last 3 Years", "Last 4 Years")) { filter ->
+                    items(listOf("All", "Last 12 Months", "Last 2 Years", "Last 3 Years", "Last 4 Years")) { filter ->
                         FilterChipItem(
                             text = filter,
                             isSelected = filter == selectedFilter,
@@ -166,7 +243,7 @@ fun TrackRecords(navController: NavHostController, agentId: String) {
                         )
                     }
                 }
-            }*/
+            }
 
             // Track Records List
             LazyColumn(
@@ -180,16 +257,21 @@ fun TrackRecords(navController: NavHostController, agentId: String) {
                             modifier = Modifier.fillParentMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(color = PrimaryColor)
+                            CircularProgressIndicator(color = MolumulkPrimaryCoralRed)
                         }
                     }
                 } else if (filteredRecords.isEmpty()) {
                     item {
-                        AppTextRegular(
-                            text = "No track records found",
-                            color = Color.Gray,
-                            fontSize = 14.sp
-                        )
+                        Box(
+                            modifier = Modifier.fillParentMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppTextRegular(
+                                text = "No track records found",
+                                color = MolumulkMutedSlate,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
                 } else {
                     items(filteredRecords) { record ->

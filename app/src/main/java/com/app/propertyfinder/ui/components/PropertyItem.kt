@@ -56,6 +56,7 @@ import com.app.propertyfinder.utils.PrefUtils
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -76,7 +77,6 @@ fun HomePropertyItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .widthIn(max = 320.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clickable {
                 propertyModel.id?.let { clickedId ->
@@ -84,27 +84,27 @@ fun HomePropertyItem(
                 }
             },
         shape = RoundedCornerShape(MolumulkDimens.CardCornerRadius),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MolumulkBorderDivider),
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, MolumulkBorderDivider),
         colors = CardDefaults.cardColors(
             containerColor = Color.White
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
+            defaultElevation = 0.dp
         )
     ) {
         Column(modifier = Modifier) {
             val propertyImageBaseUrl = PrefUtils.getString(
                 Constants.TAG_URL_PROPERTY_IMG,
-                "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/"
-            ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/" }
+                "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/"
+            ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/" }
             val projectImageBaseUrl = PrefUtils.getString(
                 Constants.TAG_URL_PROJECT_IMG,
-                "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/"
-            ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/" }
+                "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/"
+            ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/" }
             val developerImageBaseUrl = PrefUtils.getString(
                 Constants.TAG_URL_DEVELOPER_IMG,
-                "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/"
-            ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/" }
+                "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/"
+            ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/" }
             val primaryOrFirstImage = propertyModel.images
                 .firstOrNull { it.isPrimary == true }
                 ?.url
@@ -402,11 +402,11 @@ fun HomePropertyItem(
                     }
                 }
             }
-            AppSpacerV(10)
+            AppSpacerV(8)
             if (from == "home"){
                 Row(modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
+                    .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
                     BotAmenityItem(
                         icon = R.drawable.bad,
                         text = "${propertyModel.bedrooms} Bed",
@@ -565,10 +565,10 @@ fun CompanyPropertyItem(
                 }
 
             }
-            AppSpacerV(10)
+            AppSpacerV(8)
             Row(modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
+                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
                 BotAmenityItem(
                     icon = R.drawable.bad,
                     text = "${property.bedrooms} Bed",
@@ -731,11 +731,11 @@ fun CompanyPropertyItem(
                     AppTextBold(text = "${property.price} ${property.currency}")
                 }
             }
-            AppSpacerV(10)
+            AppSpacerV(8)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
+                    .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
             ) {
                 BotAmenityItem(
                     icon = R.drawable.bad,
@@ -796,13 +796,19 @@ fun BotAmenityItem(icon: Int, text: String, modifier: Modifier = Modifier) {
             .background(
                 MolumulkOffWhite, RoundedCornerShape(8.dp)
             )
-            .border(1.dp, MolumulkBorderDivider, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .border(0.5.dp, MolumulkBorderDivider, RoundedCornerShape(8.dp))
+            .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
         AppIcon(resId = icon, tint = MolumulkCharcoal)
         AppSpacerH(4)
 
-        AppTextMedium(fontSize = 12.sp, text = text, color = MolumulkCharcoal)
+        AppTextMedium(
+            fontSize = 12.sp,
+            text = text,
+            color = MolumulkCharcoal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

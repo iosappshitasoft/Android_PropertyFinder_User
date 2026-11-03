@@ -35,8 +35,19 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.HorizontalDivider
+import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
+import com.app.propertyfinder.ui.theme.MolumulkCharcoal
+import com.app.propertyfinder.ui.theme.MolumulkDimens
+import com.app.propertyfinder.ui.theme.MolumulkLightCoralTint
+import com.app.propertyfinder.ui.theme.MolumulkMutedSlate
+import com.app.propertyfinder.ui.theme.MolumulkOffWhite
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -459,67 +470,79 @@ private fun AgentListingTypeBottomSheet(
     if (listingTypes.isEmpty()) return
 
     val defaultListingTypeId = listingTypes.firstOrNull()?._id
-
     var selectedId by remember(initialSelectedId, listingTypes) { mutableStateOf(initialSelectedId) }
-
     val selectedItem = listingTypes.firstOrNull { it._id == selectedId }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = Color.White,
-        dragHandle = null
+        dragHandle = null,
+        shape = RoundedCornerShape(
+            topStart = MolumulkDimens.CardCornerRadius,
+            topEnd = MolumulkDimens.CardCornerRadius
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
+                .navigationBarsPadding()
         ) {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppImage(
-                        resId = R.drawable.bottomsheetdivider,
-                        contentDescription = null,
-                        contentScale = ContentScale.None
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MolumulkBorderDivider)
                     )
 
-                    AppSpacerV(15)
+                    AppSpacerV(20)
 
-                    AppTextMedium(
+                    AppTextBold(
                         text = stringResource(R.string.category),
-                        fontSize = 20.sp,
-                        color = TextPrimary
+                        fontSize = 18.sp,
+                        color = MolumulkCharcoal
                     )
                 }
             }
 
             AppSpacerV(20)
 
-            listingTypes.forEachIndexed { index, item ->
-                val isSelected = selectedId == item._id
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(listingTypes) { item ->
+                    val isSelected = selectedId == item._id
+                    val backgroundColor = if (isSelected) MolumulkLightCoralTint else MolumulkOffWhite
+                    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
+                    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(45.dp)
-                        .background(
-                            if (isSelected) TextPrimary else Background,
-                            shape = RoundedCornerShape(50.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(MolumulkDimens.InputCornerRadius))
+                            .background(backgroundColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(MolumulkDimens.InputCornerRadius))
+                            .clickable {
+                                selectedId = item._id
+                            }
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppTextSemiBold(
+                            text = item.name.orEmpty(),
+                            color = textColor,
+                            fontSize = 14.sp
                         )
-                        .clickable {
-                            selectedId = item._id
-                        }
-                        .padding(horizontal = 15.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AppTextSemiBold(
-                        text = item.name.orEmpty(),
-                        color = if (isSelected) Color.White else TextPrimary,
-                        fontSize = 12.sp
-                    )
-                }
-
-                if (index != listingTypes.lastIndex) {
-                    AppSpacerV(10)
+                    }
                 }
             }
 
@@ -533,7 +556,7 @@ private fun AgentListingTypeBottomSheet(
                     !defaultListingTypeId.isNullOrEmpty() && selectedId != defaultListingTypeId
                 AppTextBold(
                     text = "Clear",
-                    color = if (canReset) Color.Black else Color(0xFF9E9E9E),
+                    color = if (canReset) MolumulkPrimaryCoralRed else MolumulkMutedSlate,
                     fontSize = 14.sp,
                     modifier = Modifier.clickable(enabled = canReset) {
                         selectedId = defaultListingTypeId
@@ -546,7 +569,11 @@ private fun AgentListingTypeBottomSheet(
 
             PrimaryRoundButton(
                 text = stringResource(R.string.show_properties),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(MolumulkDimens.PrimaryButtonHeight),
+                containerColor = MolumulkPrimaryCoralRed,
+                cornerRadius = MolumulkDimens.PrimaryCtaRadius
             ) {
                 onShowProperties(selectedItem ?: listingTypes.firstOrNull())
             }
@@ -566,31 +593,41 @@ private fun AgentSortByBottomSheet(
     onShowProperties: (sortByProperty?) -> Unit
 ) {
     var selectedId by remember(selectedValue) { mutableStateOf(selectedValue) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = Color.White,
-        dragHandle = null
+        dragHandle = null,
+        shape = RoundedCornerShape(
+            topStart = MolumulkDimens.CardCornerRadius,
+            topEnd = MolumulkDimens.CardCornerRadius
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
+                .navigationBarsPadding()
         ) {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppImage(
-                        resId = R.drawable.bottomsheetdivider,
-                        contentDescription = null,
-                        contentScale = ContentScale.None
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MolumulkBorderDivider)
                     )
 
-                    AppSpacerV(15)
+                    AppSpacerV(20)
 
-                    AppTextMedium(
+                    AppTextBold(
                         text = "Sort by",
-                        fontSize = 20.sp,
-                        color = TextPrimary
+                        fontSize = 18.sp,
+                        color = MolumulkCharcoal
                     )
                 }
             }
@@ -605,22 +642,25 @@ private fun AgentSortByBottomSheet(
             ) {
                 items(options) { item ->
                     val isSelected = selectedId == item.value
+                    val backgroundColor = if (isSelected) MolumulkLightCoralTint else MolumulkOffWhite
+                    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
+                    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(45.dp)
-                            .background(
-                                if (isSelected) TextPrimary else Background,
-                                shape = RoundedCornerShape(50.dp)
-                            )
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(MolumulkDimens.InputCornerRadius))
+                            .background(backgroundColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(MolumulkDimens.InputCornerRadius))
                             .clickable { selectedId = if (isSelected) null else item.value }
-                            .padding(horizontal = 15.dp),
+                            .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         AppTextSemiBold(
                             text = item.name.orEmpty(),
-                            color = if (isSelected) Color.White else TextPrimary,
-                            fontSize = 12.sp
+                            color = textColor,
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -635,7 +675,7 @@ private fun AgentSortByBottomSheet(
                 val hasSelection = !selectedId.isNullOrEmpty()
                 AppTextBold(
                     text = "Clear",
-                    color = if (hasSelection) Color.Black else Color(0xFF9E9E9E),
+                    color = if (hasSelection) MolumulkPrimaryCoralRed else MolumulkMutedSlate,
                     fontSize = 14.sp,
                     modifier = Modifier.clickable(enabled = hasSelection) {
                         selectedId = null
@@ -648,9 +688,11 @@ private fun AgentSortByBottomSheet(
 
             PrimaryRoundButton(
                 text = stringResource(R.string.show_properties),
-                cornerRadius = 99.dp,
-                containerColor = PrimaryColor,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(MolumulkDimens.PrimaryButtonHeight),
+                containerColor = MolumulkPrimaryCoralRed,
+                cornerRadius = MolumulkDimens.PrimaryCtaRadius
             ) {
                 val selectedItem = options.firstOrNull { it.value == selectedId }
                 onShowProperties(selectedItem)
@@ -683,7 +725,7 @@ fun AgentPropertyItem(
         )
     ) {
         Column(modifier = Modifier) {
-            val imageBaseUrl = "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/"
+            val imageBaseUrl = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/"
             val imageUrl = property.images.firstOrNull { it.isPrimary == true }?.url
                 ?: property.images.firstOrNull()?.url
 

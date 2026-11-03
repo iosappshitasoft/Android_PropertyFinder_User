@@ -79,7 +79,7 @@ import com.app.propertyfinder.ui.theme.PropertyFinderTheme
 import com.app.propertyfinder.utils.Constants
 import com.app.propertyfinder.utils.PrefUtils
 
-private const val FALLBACK_DEVELOPER_BASE_URL = "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/"
+private const val FALLBACK_DEVELOPER_BASE_URL = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

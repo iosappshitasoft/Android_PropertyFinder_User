@@ -294,7 +294,7 @@ fun AgentHeaderCard(agentProfile: AgentProfileResponse?, fallbackName: String) {
                         contentAlignment = Alignment.Center
                     ) {
                         AppSubComposeAsyncImage(
-                            model = "https://d1dp1oh0ra5b0z.cloudfront.net/img/agents/${agentProfile?.profilePicture}",
+                            model = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agents/${agentProfile?.profilePicture}",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.clip(CircleShape).size(98.dp),
                             error = R.drawable.baseline_account_circle_24
@@ -447,7 +447,7 @@ fun AgencyBanner(agentProfile: AgentProfileResponse?, navController: NavControll
                     modifier = Modifier.size(56.dp)
                 ) {
                     AppSubComposeAsyncImage(
-                        model = "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/${agentProfile?.agency?.logo}",
+                        model = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/${agentProfile?.agency?.logo}",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().padding(4.dp)
                     )
@@ -783,34 +783,31 @@ fun BottomContactBar(navController: NavHostController, agentProfile: AgentProfil
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Call Button (rounded circle)
-            Button(
-                onClick = {
-                    val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
-                    if (loginType != Constants.LOGIN_USER) {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                message = "Please signup and login for access to ${context.getString(R.string.guest_user_description)}"
-                            )
-                        }
-                        return@Button
-                    } else {
-                        val phoneNumber = agentProfile?.phoneNumber.toString()
-                        if (phoneNumber != null) {
-                            val intent = Intent(Intent.ACTION_DIAL).apply {
-                                data = Uri.parse("tel:$phoneNumber")
+            // Call Button
+            AppImage(
+                resId = R.drawable.ic_call_btn,
+                contentDescription = "Call",
+                modifier = Modifier
+                    .size(50.dp)
+                    .clickable {
+                        val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
+                        if (loginType != Constants.LOGIN_USER) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    message = "Please signup and login for access to ${context.getString(R.string.guest_user_description)}"
+                                )
                             }
-                            context.startActivity(intent)
+                        } else {
+                            val phoneNumber = agentProfile?.phoneNumber.toString()
+                            if (phoneNumber.isNotBlank() && phoneNumber != "null") {
+                                val intent = Intent(Intent.ACTION_DIAL).apply {
+                                    data = Uri.parse("tel:$phoneNumber")
+                                }
+                                context.startActivity(intent)
+                            }
                         }
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MolumulkAccentCoral),
-                shape = CircleShape,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(50.dp)
-            ) {
-                Icon(imageVector = ImageVector.vectorResource(R.drawable.contact), contentDescription = "Call", tint = Color.White)
-            }
+            )
             
             // View Properties Button
             Button(
@@ -824,36 +821,33 @@ fun BottomContactBar(navController: NavHostController, agentProfile: AgentProfil
                 AppTextBold(text = "View properties", color = Color.White, fontSize = 14.sp)
             }
             
-            // WhatsApp Button (rounded circle)
-            Button(
-                onClick = {
-                    val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
-                    if (loginType != Constants.LOGIN_USER) {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                message = "Please signup and login for access to ${context.getString(R.string.guest_user_description)}"
-                            )
-                        }
-                        return@Button
-                    } else {
-                        val whatsAppNumber = agentProfile?.whatsappNumber.toString()
-                        val formattedNumber = whatsAppNumber.replace("+", "").replace(" ", "")
-                        val uri = Uri.parse("https://wa.me/$formattedNumber")
-                        val intent = Intent(Intent.ACTION_VIEW, uri)
-                        try {
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
+            // WhatsApp Button
+            AppImage(
+                resId = R.drawable.ic_whatsapp_btn,
+                contentDescription = "WhatsApp",
+                modifier = Modifier
+                    .size(50.dp)
+                    .clickable {
+                        val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
+                        if (loginType != Constants.LOGIN_USER) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    message = "Please signup and login for access to ${context.getString(R.string.guest_user_description)}"
+                                )
+                            }
+                        } else {
+                            val whatsAppNumber = agentProfile?.whatsappNumber.toString()
+                            val formattedNumber = whatsAppNumber.replace("+", "").replace(" ", "")
+                            val uri = Uri.parse("https://wa.me/$formattedNumber")
+                            val intent = Intent(Intent.ACTION_VIEW, uri)
+                            try {
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                            }
                         }
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
-                shape = CircleShape,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(50.dp)
-            ) {
-                Icon(imageVector = ImageVector.vectorResource(R.drawable.whatapp), contentDescription = "WhatsApp", tint = Color.White)
-            }
+            )
         }
     }
 }

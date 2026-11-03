@@ -279,8 +279,8 @@ fun UnitListScreen(navController: NavController){
 fun UnitLayoutItem(layout: ProjectUnitLayout, onInquireClick: (String) -> Unit) {
     val projectImageBaseUrl = PrefUtils.getString(
         Constants.TAG_URL_PROJECT_IMG,
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/"
-    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/" }
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/" }
     val imageUrl = buildImageUrl(projectImageBaseUrl, layout.floorPlans.firstOrNull())
     val bathroomsText = "${layout.bathrooms ?: 0} Bath"
     val areaText = "${layout.areaSqft?.toInt() ?: 0} sqft"

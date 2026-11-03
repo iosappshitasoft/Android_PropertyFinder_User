@@ -1,5 +1,6 @@
 package com.app.propertyfinder.screen.company
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
+import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
+import com.app.propertyfinder.ui.theme.MolumulkCharcoal
+import com.app.propertyfinder.ui.theme.MolumulkDimens
+import com.app.propertyfinder.ui.theme.MolumulkMutedSlate
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -118,13 +124,13 @@ fun CompanyAgentsScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { AppTextBold(text = "Agents", fontSize = 20.sp) },
+                title = { AppTextBold(text = "Agents", fontSize = 18.sp, color = MolumulkCharcoal) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color.Black
+                            tint = MolumulkCharcoal
                         )
                     }
                 },
@@ -133,7 +139,7 @@ fun CompanyAgentsScreen(
                          Icon(
                             imageVector = ImageVector.vectorResource(id = R.drawable.search),
                             contentDescription = "Search",
-                            tint = Color.Black
+                            tint = MolumulkCharcoal
                         )
                     }
                 },
@@ -186,7 +192,7 @@ fun CompanyAgentsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                color = PrimaryColor,
+                                color = MolumulkPrimaryCoralRed,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(24.dp)
                             )
@@ -212,16 +218,15 @@ fun CompanyAgentGridCard(
             .padding(top = 50.dp) // Space for the top half of the image
     ) {
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(MolumulkDimens.CardCornerRadius),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            border = BorderStroke(1.dp, MolumulkBorderDivider),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                // Top padding is handled by the Spacer to accommodate the image overlap
             ) {
-                // Spacer matches half the image size + margin + the cutout depth visual
                 Spacer(modifier = Modifier.height(60.dp))
 
                 AppTextMedium(
@@ -229,13 +234,14 @@ fun CompanyAgentGridCard(
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                     lineHeight = 16.sp,
+                    color = MolumulkCharcoal,
                     modifier = Modifier.padding(horizontal = 10.dp)
                 )
 
                 AppTextRegular(
                     text = agent.role,
                     fontSize = 11.sp,
-                    color = TextSecondary, 
+                    color = MolumulkMutedSlate, 
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 10.dp)
                 )
@@ -244,8 +250,8 @@ fun CompanyAgentGridCard(
                 
                 Button(
                     onClick = onViewProfileClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0033AA)),
-                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MolumulkPrimaryCoralRed),
+                    shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp)
@@ -261,16 +267,17 @@ fun CompanyAgentGridCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFFF5F5F5)) // Light gray footer
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+                        .background(Color(0xFFF9FAFB))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppRatingBar(rating = 4.8f, starSize = 13, maxStars = 1)
                         Spacer(modifier = Modifier.width(4.dp))
-                        AppTextRegular(text = ratingText, fontSize = 11.sp)
+                        AppTextRegular(text = ratingText, fontSize = 11.sp, color = MolumulkCharcoal)
                     }
                     Box(modifier = Modifier.size(18.dp).clip(CircleShape)
-                        .background(if (isSuperAgent)PrimaryColor else colorResource(R.color.darkBlue)),
+                        .background(if (isSuperAgent) MolumulkPrimaryCoralRed else colorResource(R.color.darkBlue)),
                         contentAlignment = Alignment.Center
                     ) {
                         AppImage(modifier = Modifier.fillMaxSize(),
@@ -305,10 +312,10 @@ fun CompanyAgentGridCard(
 private fun AgentSearchItem.toUiModel(): AgentUiModel? {
     val agentId = id ?: return null
     val image = profilePicture?.takeIf { it.isNotBlank() }?.let {
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/agents/$it"
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agents/$it"
     }
     val agencyLogo = agency?.logo?.takeIf { it.isNotBlank() }?.let {
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/$it"
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/$it"
     }
     return AgentUiModel(
         id = agentId,

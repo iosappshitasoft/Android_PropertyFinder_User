@@ -142,7 +142,7 @@ fun ContactedPropertyItem.toUiModel(): ContactedProperty? {
             agentPhoneNumber = agent?.phoneNumber,
             agentWhatsappNumber = agent?.whatsappNumber,
             agentEmail = agent?.email,
-            imageUrl = primaryImageUrl?.let { "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/$it" },
+            imageUrl = primaryImageUrl?.let { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/$it" },
             title = prop.title ?: "-",
             location = locationText,
             beds = prop.bedrooms,
@@ -159,8 +159,8 @@ fun ContactedPropertyItem.toUiModel(): ContactedProperty? {
             ?: listOfNotNull(proj.location?.zone, proj.location?.city).joinToString(", ").ifBlank { "-" }
         val projectImgBase = PrefUtils.getString(
             Constants.TAG_URL_PROJECT_IMG,
-            "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/"
-        ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/" }
+            "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img//project/"
+        ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/" }
         val primaryImageUrl = proj.images.firstOrNull { it.isPrimary == true }?.url
             ?: proj.images.firstOrNull()?.url
 

@@ -506,10 +506,10 @@ fun FilterChipItem(
 private fun AgentSearchItem.toUiModel(): AgentUiModel? {
     val agentId = id ?: return null
     val image = profilePicture?.takeIf { it.isNotBlank() }?.let {
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/agents/$it"
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agents/$it"
     }
     val agencyLogo = agency?.logo?.takeIf { it.isNotBlank() }?.let {
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/$it"
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/$it"
     }
     return AgentUiModel(
         id = agentId,

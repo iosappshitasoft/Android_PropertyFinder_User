@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -34,12 +36,23 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
+import com.app.propertyfinder.ui.theme.MolumulkCharcoal
+import com.app.propertyfinder.ui.theme.MolumulkDimens
+import com.app.propertyfinder.ui.theme.MolumulkLightCoralTint
+import com.app.propertyfinder.ui.theme.MolumulkMutedSlate
+import com.app.propertyfinder.ui.theme.MolumulkOffWhite
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,7 +106,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
 private const val AGENCY_LOGO_BASE_URL =
-    "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/"
+    "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -214,31 +227,84 @@ fun FindCompaniesScreen(
     Scaffold(
         topBar = {
             if (isSearchActive) {
-                // Search Bar View
                 TopAppBar(
                     title = {
-                        SearchTopBar(
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { searchQuery = it },
-                            isSearchActive = isSearchActive,
-                            onBackClick = { isSearchActive = false },
-                            onSearchDone = {
-                                keyboardController?.hide()
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 8.dp),
+                            shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius),
+                            border = BorderStroke(1.dp, MolumulkBorderDivider),
+                            color = Color.White
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.search,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MolumulkMutedSlate
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    cursorBrush = SolidColor(MolumulkPrimaryCoralRed),
+                                    textStyle = TextStyle(
+                                        fontSize = 14.sp,
+                                        color = MolumulkCharcoal,
+                                        fontWeight = FontWeight.W500
+                                    ),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
+                                    modifier = Modifier.weight(1f),
+                                    decorationBox = { innerTextField ->
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            if (searchQuery.isEmpty()) {
+                                                AppTextRegular(
+                                                    text = "Search here",
+                                                    color = MolumulkMutedSlate,
+                                                    fontSize = 14.sp
+                                                )
+                                            }
+                                            innerTextField()
+                                        }
+                                    }
+                                )
                             }
-                        )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = {
+                            isSearchActive = false
+                            searchQuery = ""
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MolumulkCharcoal
+                            )
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Background)
                 )
             } else {
-                // Normal Top Bar
                 CenterAlignedTopAppBar(
-                    title = { AppTextBold(text = "Agencies", fontSize = 20.sp) },
+                    title = { AppTextBold(text = "Agencies", fontSize = 18.sp, color = MolumulkCharcoal) },
                     navigationIcon = {
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(
                                 imageVector = Icons.Default.ArrowBack,
                                 contentDescription = "Back",
-                                tint = Color.Black
+                                tint = MolumulkCharcoal
                             )
                         }
                     },
@@ -247,7 +313,7 @@ fun FindCompaniesScreen(
                             Icon(
                                 imageVector = ImageVector.vectorResource(id = R.drawable.search),
                                 contentDescription = "Search",
-                                tint = Color.Black
+                                tint = MolumulkCharcoal
                             )
                         }
                     },
@@ -290,8 +356,8 @@ fun FindCompaniesScreen(
             } else {
                 // Companies List
                 LazyColumn(
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(sortedAgencies) { agency ->
@@ -337,10 +403,12 @@ private fun ProjectAuthorizedAgency.toAgencySearchItem(location: String = ""): A
 @Composable
 fun CompanyCard(company: AgencySearchItem, onClick: () -> Unit) {
     Card(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(MolumulkDimens.CardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        border = BorderStroke(1.dp, MolumulkBorderDivider),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header Row: Logo, Name/Location, Arrow
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -354,7 +422,7 @@ fun CompanyCard(company: AgencySearchItem, onClick: () -> Unit) {
                     modifier = Modifier.size(60.dp)
                         .border(
                             width = 1.dp,
-                            color = Color.LightGray,
+                            color = MolumulkBorderDivider,
                             shape = RoundedCornerShape(8.dp)
                         )
                         .clip(RoundedCornerShape(8.dp)),
@@ -364,13 +432,13 @@ fun CompanyCard(company: AgencySearchItem, onClick: () -> Unit) {
 
                 // Name and Location
                 Column(modifier = Modifier.weight(1f)) {
-                    AppTextBold(text = company.name.orEmpty(), fontSize = 16.sp)
+                    AppTextBold(text = company.name.orEmpty(), fontSize = 16.sp, color = MolumulkCharcoal)
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            painter = painterResource(id = R.drawable.location), // Assuming existing location icon
+                            painter = painterResource(id = R.drawable.location),
                             contentDescription = null,
-                            tint = Color.Gray,
+                            tint = MolumulkMutedSlate,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -379,22 +447,18 @@ fun CompanyCard(company: AgencySearchItem, onClick: () -> Unit) {
                                 ?: company.address?.city
                                 ?: "-",
                             fontSize = 12.sp,
-                            color = Color.Gray
+                            color = MolumulkMutedSlate
                         )
                     }
                 }
                 
                 // Arrow
-                Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(Color.Black),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowRight,
-                        contentDescription = "Details",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowRight,
+                    contentDescription = "Details",
+                    tint = MolumulkCharcoal,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
             AppSpacerV(15)
@@ -443,18 +507,17 @@ fun CompanyCard(company: AgencySearchItem, onClick: () -> Unit) {
     }
 }
 
-
 @Composable
 fun AuthorisedAgencyCard(agency: AgencySearchItem, onClick: () -> Unit) {
     val logoUrl = buildImageUrl(AGENCY_LOGO_BASE_URL, agency.logo)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
-            .padding(horizontal = 20.dp, vertical = 5.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        shape = RoundedCornerShape(MolumulkDimens.CardCornerRadius),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, MolumulkBorderDivider),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
@@ -465,7 +528,8 @@ fun AuthorisedAgencyCard(agency: AgencySearchItem, onClick: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(45.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, MolumulkBorderDivider, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 AppSubComposeAsyncImage(
@@ -477,26 +541,26 @@ fun AuthorisedAgencyCard(agency: AgencySearchItem, onClick: () -> Unit) {
             AppSpacerH(12)
 
             Column(modifier = Modifier.weight(1f)) {
-                AppTextMedium(
+                AppTextBold(
                     text = agency.name.orEmpty(),
                     fontSize = 14.sp,
-                    color = Color.Black
+                    color = MolumulkCharcoal
                 )
                 AppSpacerV(2)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(id = R.drawable.location),
                         contentDescription = "location",
-                        tint = Color.Gray,
+                        tint = MolumulkMutedSlate,
                         modifier = Modifier.size(14.dp)
                     )
                     AppSpacerH(3)
-                    AppTextMedium(
+                    AppTextRegular(
                         text = agency.address?.fullAddress
                             ?: agency.address?.city
                             ?: "-",
                         fontSize = 12.sp,
-                        color = Color.Gray
+                        color = MolumulkMutedSlate
                     )
                 }
             }
@@ -504,7 +568,7 @@ fun AuthorisedAgencyCard(agency: AgencySearchItem, onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Default.KeyboardArrowRight,
                 contentDescription = "right_arrow",
-                tint = Color.Black,
+                tint = MolumulkCharcoal,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -520,31 +584,41 @@ private fun CompanyServiceNeededBottomSheet(
     onSelect: (services?) -> Unit
 ) {
     var selectedServiceId by remember(selectedId) { mutableStateOf(selectedId) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = Color.White,
-        dragHandle = null
+        dragHandle = null,
+        shape = RoundedCornerShape(
+            topStart = MolumulkDimens.CardCornerRadius,
+            topEnd = MolumulkDimens.CardCornerRadius
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
+                .navigationBarsPadding()
         ) {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppImage(
-                        resId = R.drawable.bottomsheetdivider,
-                        contentDescription = null,
-                        contentScale = ContentScale.None
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MolumulkBorderDivider)
                     )
 
-                    AppSpacerV(15)
+                    AppSpacerV(20)
 
-                    AppTextMedium(
+                    AppTextBold(
                         text = "Service needed",
-                        fontSize = 20.sp,
-                        color = Color.Black
+                        fontSize = 18.sp,
+                        color = MolumulkCharcoal
                     )
                 }
             }
@@ -553,29 +627,32 @@ private fun CompanyServiceNeededBottomSheet(
 
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                contentPadding = PaddingValues(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(options) { option ->
                     val isSelected = option.value == selectedServiceId
+                    val backgroundColor = if (isSelected) MolumulkLightCoralTint else MolumulkOffWhite
+                    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
+                    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
+
                     Box(
                         modifier = Modifier
-                            .height(45.dp)
                             .fillMaxWidth()
-                            .background(
-                                if (isSelected) Color.Black else Background,
-                                shape = RoundedCornerShape(50.dp)
-                            )
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(MolumulkDimens.InputCornerRadius))
+                            .background(backgroundColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(MolumulkDimens.InputCornerRadius))
                             .clickable(onClick = {
                                 selectedServiceId = if (isSelected) null else option.value
                             })
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         AppTextSemiBold(
                             text = option.name.orEmpty(),
-                            color = if (isSelected) Color.White else TextPrimary,
-                            fontSize = 12.sp
+                            color = textColor,
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -590,7 +667,7 @@ private fun CompanyServiceNeededBottomSheet(
                 val hasSelection = !selectedServiceId.isNullOrEmpty()
                 AppTextBold(
                     text = "Clear",
-                    color = if (hasSelection) Color.Black else Color(0xFF9E9E9E),
+                    color = if (hasSelection) MolumulkPrimaryCoralRed else MolumulkMutedSlate,
                     fontSize = 14.sp,
                     modifier = Modifier.clickable(enabled = hasSelection) {
                         selectedServiceId = null
@@ -602,9 +679,11 @@ private fun CompanyServiceNeededBottomSheet(
 
             PrimaryRoundButton(
                 text = "Show Companies",
-                cornerRadius = 99.dp,
-                containerColor = PrimaryColor,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(MolumulkDimens.PrimaryButtonHeight),
+                containerColor = MolumulkPrimaryCoralRed,
+                cornerRadius = MolumulkDimens.PrimaryCtaRadius,
                 onClick = {
                     val selectedService = options.firstOrNull { it.value == selectedServiceId }
                     onSelect(selectedService)
@@ -624,30 +703,42 @@ private fun CompanySortByBottomSheet(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
+    var internalSelectedOption by remember(selectedOption) { mutableStateOf(selectedOption) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = Color.White,
-        dragHandle = null
+        dragHandle = null,
+        shape = RoundedCornerShape(
+            topStart = MolumulkDimens.CardCornerRadius,
+            topEnd = MolumulkDimens.CardCornerRadius
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
+                .navigationBarsPadding()
         ) {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppImage(
-                        resId = R.drawable.bottomsheetdivider,
-                        contentDescription = null,
-                        contentScale = ContentScale.None
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MolumulkBorderDivider)
                     )
 
-                    AppSpacerV(15)
+                    AppSpacerV(20)
 
-                    AppTextMedium(
+                    AppTextBold(
                         text = "Sort by",
-                        fontSize = 20.sp,
-                        color = Color.Black
+                        fontSize = 18.sp,
+                        color = MolumulkCharcoal
                     )
                 }
             }
@@ -656,35 +747,69 @@ private fun CompanySortByBottomSheet(
 
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                contentPadding = PaddingValues(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(options) { option ->
-                    val isSelected = option == selectedOption
+                    val isSelected = option == internalSelectedOption
+                    val backgroundColor = if (isSelected) MolumulkLightCoralTint else MolumulkOffWhite
+                    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
+                    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
+
                     Box(
                         modifier = Modifier
-                            .height(45.dp)
                             .fillMaxWidth()
-                            .background(
-                                if (isSelected) Color.Black else Background,
-                                shape = RoundedCornerShape(50.dp)
-                            )
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(MolumulkDimens.InputCornerRadius))
+                            .background(backgroundColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(MolumulkDimens.InputCornerRadius))
                             .clickable(onClick = {
-                                onSelect(option)
+                                internalSelectedOption = option
                             })
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         AppTextSemiBold(
                             text = option,
-                            color = if (isSelected) Color.White else TextPrimary,
-                            fontSize = 12.sp
+                            color = textColor,
+                            fontSize = 14.sp
                         )
                     }
                 }
             }
 
+            AppSpacerV(20)
+
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                val hasSelection = internalSelectedOption != "Default"
+                AppTextBold(
+                    text = "Clear",
+                    color = if (hasSelection) MolumulkPrimaryCoralRed else MolumulkMutedSlate,
+                    fontSize = 14.sp,
+                    modifier = Modifier.clickable(enabled = hasSelection) {
+                        internalSelectedOption = "Default"
+                    }
+                )
+            }
+
             AppSpacerV(25)
+
+            PrimaryRoundButton(
+                text = "Show Companies",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(MolumulkDimens.PrimaryButtonHeight),
+                containerColor = MolumulkPrimaryCoralRed,
+                cornerRadius = MolumulkDimens.PrimaryCtaRadius,
+                onClick = {
+                    onSelect(internalSelectedOption)
+                }
+            )
+
+            AppSpacerV(16)
         }
     }
 }
@@ -694,13 +819,14 @@ fun CompanyStatChip(label: String, value: String, modifier: Modifier = Modifier)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFFF5F5F5)) // Light gray background
-            .padding(vertical = 12.dp),
+            .background(MolumulkOffWhite)
+            .border(1.dp, MolumulkBorderDivider, RoundedCornerShape(8.dp))
+            .padding(vertical = 10.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppTextRegular(text = "$label : ", fontSize = 14.sp, color = Color.Gray)
-            AppTextBold(text = value, fontSize = 14.sp, color = Color.Black)
+            AppTextRegular(text = "$label : ", fontSize = 12.sp, color = MolumulkMutedSlate)
+            AppTextBold(text = value, fontSize = 12.sp, color = MolumulkCharcoal)
         }
     }
 }

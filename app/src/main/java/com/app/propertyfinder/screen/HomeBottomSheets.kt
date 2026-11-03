@@ -1200,7 +1200,7 @@ private fun AmenitiesBottomSheetContent(
 
                     AmenityItem(
                         name = item.name.orEmpty(),
-                        iconUrl = "https://d1dp1oh0ra5b0z.cloudfront.net/img/amenities/${item.image}",
+                        iconUrl = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/amenities/${item.image}",
                         isSelected = isSelected,
                         onClick = {
                             selectedIds = if (isSelected) {

@@ -228,19 +228,19 @@ fun NewProjectDetailsScreen(
     val projectDetailsPayload = projectDetailsState.data?.data
     val projectImageBaseUrl = PrefUtils.getString(
         Constants.TAG_URL_PROJECT_IMG,
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/"
-    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/" }
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/" }
     val projectDocBaseUrl = PrefUtils.getString(
         Constants.TAG_URL_PROJECT_DOC,
-        "https://d1dp1oh0ra5b0z.cloudfront.net/doc/project/"
-    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/doc/project/" }
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/doc/project/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/doc/project/" }
     val projectVideoBaseUrl = PrefUtils.getString(Constants.TAG_URL_PROJECT_VID, "").orEmpty()
         .ifBlank { PrefUtils.getString(Constants.TAG_URL_PROPERTY_VID, "").orEmpty() }
-        .ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/vid/property/" }
+        .ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/vid/property/" }
     val agencyImageBaseUrl = PrefUtils.getString(
         Constants.TAG_URL_AGENCY_IMG,
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/"
-    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/" }
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/" }
     val projectImages = project?.images.orEmpty()
     val titleText = project?.projectName ?: "Project"
     val locationText = listOfNotNull(project?.location?.city, project?.location?.zone).joinToString(", ")
@@ -443,8 +443,8 @@ fun NewProjectDetailsScreen(
                     val developerUrl = project?.developer?.logo
                     val developerImageBaseUrl = PrefUtils.getString(
                         Constants.TAG_URL_DEVELOPER_IMG,
-                        "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/"
-                    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/" }
+                        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/"
+                    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/" }
                     AppSubComposeAsyncImage(
                         model = buildImageUrl(developerImageBaseUrl, developerUrl),
                         contentScale = ContentScale.Crop,
@@ -1849,8 +1849,8 @@ fun About_Master_PropertyLoc_View(
 
         val projectImageBaseUrl = PrefUtils.getString(
             Constants.TAG_URL_PROJECT_IMG,
-            "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/"
-        ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/" }
+            "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/"
+        ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/" }
 
         val masterPlanPath = projectDetailItem?.masterPlan?.firstOrNull()
         val floorPlanUrl = if (!masterPlanPath.isNullOrBlank()) {

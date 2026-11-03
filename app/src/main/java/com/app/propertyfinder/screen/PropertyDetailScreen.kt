@@ -138,7 +138,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** CDN base for amenity icon filenames from the API (e.g. `pool-icon.png`). */
-private const val AMENITY_ICON_BASE_URL = "https://d1dp1oh0ra5b0z.cloudfront.net/img/amenities/"
+private const val AMENITY_ICON_BASE_URL = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/amenities/"
 
 private const val DEFAULT_MAP_LAT = 25.2058
 private const val DEFAULT_MAP_LNG = 55.2718
@@ -223,12 +223,12 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
     val amenities = propertyDetails?.amenities.orEmpty()
     val imageBaseUrl = PrefUtils.getString(
         Constants.TAG_URL_PROPERTY_IMG,
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/"
-    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/" }
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/" }
     val propertyVideoBaseUrl = PrefUtils.getString(
         Constants.TAG_URL_PROPERTY_VID,
-        "https://d1dp1oh0ra5b0z.cloudfront.net/vid/property/"
-    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/vid/property/" }
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/vid/property/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/vid/property/" }
     val nearbyPlaces = detailsResponse?.data?.nearbyPlaces
     val aroundPlaceItems = remember(nearbyPlaces) { nearbyPlaces.flattenAroundPlaces() }
 
@@ -508,8 +508,8 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                         ) {
                             val developerImageBaseUrl = PrefUtils.getString(
                                 Constants.TAG_URL_DEVELOPER_IMG,
-                                "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/"
-                            ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/" }
+                                "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/"
+                            ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/" }
                             AppSubComposeAsyncImage(
                                 model = buildImageUrl(developerImageBaseUrl, propertyDetails?.agency?.profilePicture),
                                 contentScale = ContentScale.Crop,
@@ -2074,8 +2074,8 @@ fun PropertyLocationSection(
 ) {
     val propertyImageBaseUrl = PrefUtils.getString(
         Constants.TAG_URL_PROPERTY_IMG,
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/"
-    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/" }
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/" }
     val primaryPropertyImage = propertyDetail.images
         .sortedBy { it.order ?: Int.MAX_VALUE }
         .firstOrNull { it.isPrimary == true }

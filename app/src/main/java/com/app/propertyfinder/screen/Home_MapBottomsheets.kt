@@ -206,10 +206,10 @@ fun NewProjectBottomSheet(
     val context = androidx.compose.ui.platform.LocalContext.current
     val imageUrl = selectedItem?.images?.firstOrNull { it.isPrimary == true }?.url
         ?: selectedItem?.images?.firstOrNull()?.url
-    val imageModel = imageUrl?.let { "https://d1dp1oh0ra5b0z.cloudfront.net/img/project/$it" }
+    val imageModel = imageUrl?.let { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/project/$it" }
     val logoUrl = selectedItem?.developer?.logo
         ?.takeIf { it.isNotBlank() }
-        ?.let { "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/$it" }
+        ?.let { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/$it" }
     val titleText = selectedItem?.title.orEmpty().ifBlank { "Rosehill by Emaar" }
     val locationText = selectedItem?.location?.fullAddress.orEmpty()
         .ifBlank { "Dubai, Dubai Hills Estate, Rosehill" }
@@ -466,10 +466,10 @@ fun RentBottomSheetContent(
         }.ifBlank { "9,000,000 AED/year" }
         val imageUrl = selectedItem?.images?.firstOrNull { it.isPrimary == true }?.url
             ?: selectedItem?.images?.firstOrNull()?.url
-        val imageModel = imageUrl?.let { "https://d1dp1oh0ra5b0z.cloudfront.net/img/property/$it" }
+        val imageModel = imageUrl?.let { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/$it" }
         val logoUrl = selectedItem?.agency?.profilePicture
             ?.takeIf { it.isNotBlank() }
-            ?.let { "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/$it" }
+            ?.let { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/$it" }
         val listedText = selectedItem?.publishedAt?.let { "Listed ${getTimeAgo(it)}" }
             ?: "Listed recently"
 

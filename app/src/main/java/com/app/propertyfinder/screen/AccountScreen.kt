@@ -794,7 +794,7 @@ fun ProfileSection(onEditClick: () -> Unit, name: String, email: String,userImg:
                 modifier = Modifier.fillMaxWidth()
             ) {
                 SubcomposeAsyncImage(
-                    model = "https://d1dp1oh0ra5b0z.cloudfront.net/img/user/${userImg}",
+                    model = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/user/${userImg}",
                     contentDescription = null,
                     modifier = Modifier.size(48.dp).clip(CircleShape),
                     contentScale = ContentScale.Crop,

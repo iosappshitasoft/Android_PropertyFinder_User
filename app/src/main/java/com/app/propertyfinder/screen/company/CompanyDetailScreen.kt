@@ -2,10 +2,13 @@ package com.app.propertyfinder.screen.company
 
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +33,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
+import com.app.propertyfinder.ui.theme.MolumulkAccentCoral
+import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
+import com.app.propertyfinder.ui.theme.MolumulkCharcoal
+import com.app.propertyfinder.ui.theme.MolumulkDimens
+import com.app.propertyfinder.ui.theme.MolumulkLightCoralTint
+import com.app.propertyfinder.ui.theme.MolumulkMutedSlate
+import com.app.propertyfinder.ui.theme.MolumulkOffWhite
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -92,8 +103,8 @@ import com.app.propertyfinder.api.dto.response.AgentSearchItem
 import com.app.propertyfinder.screen.agent.AgentUiModel
 import com.app.propertyfinder.api.TokenManager
 
-private const val AGENCY_LOGO_BASE_URL =
-    "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/"
+//private const val AGENCY_LOGO_BASE_URL = "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/"
+private const val AGENCY_LOGO_BASE_URL = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/"
 
 private const val AGENT_PROFILE_BASE_URL =
     "https://d1dp1oh0ra5b0z.cloudfront.net/img/agents/"
@@ -126,13 +137,13 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { AppTextBold(text = companyName, fontSize = 18.sp) },
+                title = { AppTextBold(text = companyName, fontSize = 18.sp, color = MolumulkCharcoal) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color.Black
+                            tint = MolumulkCharcoal
                         )
                     }
                 },
@@ -154,7 +165,7 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.share),
                             contentDescription = "Share",
-                            tint = Color.Black
+                            tint = MolumulkCharcoal
                         )
                     }
                 },
@@ -171,38 +182,60 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
         },
         containerColor = Background
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+        Box(modifier = Modifier
+            .fillMaxSize()
+            .padding(paddingValues)) {
             if (agencyProfileState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     AppLoadingDialog()
                 }
             }
 
-            LazyColumn(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+            LazyColumn(modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()) {
                 item {
                     val logoUrl = buildImageUrl(
                         AGENCY_LOGO_BASE_URL,
                         companyProfile?.logo
                     )
+                    Log.d("TAG", "CompanyDetailScreen_logoUrl: "+logoUrl)
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         AppSubComposeAsyncImage(
                             model = logoUrl,
                             modifier = Modifier
                                 .size(120.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.Black),
+                                .clip(RoundedCornerShape(MolumulkDimens.CardCornerRadius))
+                                .border(
+                                    1.dp,
+                                    MolumulkBorderDivider,
+                                    RoundedCornerShape(MolumulkDimens.CardCornerRadius)
+                                )
+                                .background(Color.White),
                             contentScale = ContentScale.Crop
                         )
                     }
                 }
 
                 item {
-                    Surface(color = Color.White, modifier = Modifier.fillMaxWidth(),) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                            AppTextBold(text = "Company information", fontSize = 16.sp)
+                    Card(
+                        shape = RoundedCornerShape(MolumulkDimens.CardCornerRadius),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, MolumulkBorderDivider),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        Column(modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)) {
+                            AppTextBold(text = "Company information", fontSize = 16.sp, color = MolumulkCharcoal)
 
                             CompanyInfoRow(
                                 label = "Location",
@@ -210,13 +243,13 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                                     ?: companyProfile?.address?.city
                                     ?: "-"
                             )
-                            HorizontalDivider(color = Color(0xFFF5F5F5), thickness = 1.dp)
+                            HorizontalDivider(color = MolumulkBorderDivider, thickness = 1.dp)
 
                             CompanyInfoRow(
                                 label = "Nationality",
                                 value = companyProfile?.address?.country ?: "-"
                             )
-                            HorizontalDivider(color = Color(0xFFF5F5F5), thickness = 1.dp)
+                            HorizontalDivider(color = MolumulkBorderDivider, thickness = 1.dp)
 
                             CompanyInfoRow(
                                 label = "Agent",
@@ -224,7 +257,7 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                                     ?: companyProfile?.statistics?.totalAgents?.toString()
                                     ?: "0"
                             )
-                            Divider(color = Color(0xFFF5F5F5), thickness = 1.dp)
+                            HorizontalDivider(color = MolumulkBorderDivider, thickness = 1.dp)
 
                             CompanyInfoRow(
                                 label = "Superagent",
@@ -232,7 +265,7 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                                     ?: companyProfile?.statistics?.totalSuperAgents?.toString()
                                     ?: "0"
                             )
-                            Divider(color = Color(0xFFF5F5F5), thickness = 1.dp)
+                            HorizontalDivider(color = MolumulkBorderDivider, thickness = 1.dp)
 
                             // ORN Row with Info Icon
                             Row(
@@ -246,18 +279,19 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                                     AppTextRegular(
                                         text = "ORN",
                                         fontSize = 12.sp,
-                                        color = TextSecondary
+                                        color = MolumulkMutedSlate
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     AppTextBold(
                                         text = companyProfile?.orn ?: "-",
-                                        fontSize = 14.sp
+                                        fontSize = 14.sp,
+                                        color = MolumulkCharcoal
                                     )
                                 }
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = "Info",
-                                    tint = TextSecondary,
+                                    tint = MolumulkMutedSlate,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -266,6 +300,7 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                 }
 
                 item {
+                    Spacer(modifier = Modifier.height(16.dp))
                     // Map Preview
                     val dubai = com.google.android.gms.maps.model.LatLng(25.2048, 55.2708)
                     val cameraPositionState =
@@ -278,7 +313,16 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                         }
 
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(0.dp))
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .height(180.dp)
+                            .clip(RoundedCornerShape(MolumulkDimens.CardCornerRadius))
+                            .border(
+                                1.dp,
+                                MolumulkBorderDivider,
+                                RoundedCornerShape(MolumulkDimens.CardCornerRadius)
+                            )
                     ) {
                         com.google.maps.android.compose.GoogleMap(
                             modifier = Modifier.fillMaxSize(),
@@ -299,7 +343,10 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                 }
 
                 item {
-                    Column(modifier = Modifier.fillMaxWidth().background(Background).padding(16.dp)) {
+                    Column(modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Background)
+                        .padding(16.dp)) {
                         // Tabs
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             BlackPillTab(
@@ -315,7 +362,7 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                         Spacer(modifier = Modifier.height(20.dp))
 
                         if (selectedTab == "About Company") {
-                            AppTextBold(text = "About Company", fontSize = 18.sp)
+                            AppTextBold(text = "About Company", fontSize = 18.sp, color = MolumulkCharcoal)
                             Spacer(modifier = Modifier.height(8.dp))
 
                             AppTextRegular(
@@ -326,8 +373,8 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                                         ?: "-"
                                 }",
                                 fontSize = 14.sp,
-                                color = Color.Gray,
-                                lineHeight = 25.sp,
+                                color = MolumulkMutedSlate,
+                                lineHeight = 22.sp,
                                 maxLines = if (isExpandedAboutCompany) Int.MAX_VALUE else 5
                             )
 
@@ -336,10 +383,12 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                             Button(
                                 onClick = { isExpandedAboutCompany = !isExpandedAboutCompany },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF0033AA)
+                                    containerColor = MolumulkPrimaryCoralRed
                                 ),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                                shape = RoundedCornerShape(MolumulkDimens.PrimaryCtaRadius),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(MolumulkDimens.PrimaryButtonHeight)
                             ) {
                                 AppTextBold(
                                     text = if (isExpandedAboutCompany) "Show less" else "View full details",
@@ -354,9 +403,11 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                 item {
                     if (selectedTab == "Awards") {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Column(modifier = Modifier.fillMaxWidth().background(Background)
+                        Column(modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Background)
                             .padding(16.dp)) {
-                            AppTextBold(text = "Awards", fontSize = 18.sp)
+                            AppTextBold(text = "Awards", fontSize = 18.sp, color = MolumulkCharcoal)
                             Spacer(modifier = Modifier.height(16.dp))
 
                             // Awards List
@@ -365,7 +416,7 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                                 AppTextRegular(
                                     text = "No awards found",
                                     fontSize = 14.sp,
-                                    color = TextSecondary,
+                                    color = MolumulkMutedSlate,
                                     modifier = Modifier.padding(vertical = 8.dp)
                                 )
                             } else {
@@ -383,26 +434,32 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
                 }
 
                 item {
-                    AppSpacerV(16)
-                    AppDivider(modifier = Modifier.fillMaxWidth(), color = Color.LightGray, thickness = 1.dp)
+                    AppSpacerV(8)
+                    AppDivider(modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp), color = MolumulkBorderDivider, thickness = 1.dp)
                     AppSpacerV(8)
                 }
                 item {
 
                     Column(
-                        modifier = Modifier.fillMaxWidth().background(Background)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Background)
                             .padding(vertical = 16.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AppTextBold(text = "Our Agents", fontSize = 16.sp)
+                            AppTextBold(text = "Our Agents", fontSize = 16.sp, color = MolumulkCharcoal)
                             AppTextRegular(
                                 text = "See All",
                                 fontSize = 13.sp,
-                                color = TextSecondary,
+                                color = MolumulkPrimaryCoralRed,
                                 modifier = Modifier.clickable {
                                     navController.navigate(Route.CompanyAgents.createRoute(companyId))
                                 }
@@ -439,14 +496,14 @@ fun CompanyDetailScreen(navController: NavHostController, companyId: String,
 @Composable
 fun BlackPillTab(text: String, isSelected: Boolean, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = if (isSelected) Color(0xFF1F1F1F) else Color.White,
-        border = if (!isSelected) androidx.compose.foundation.BorderStroke(
+        shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius),
+        color = if (isSelected) MolumulkLightCoralTint else Color.White,
+        border = BorderStroke(
             1.dp,
-            Color(0xFFE0E0E0)
-        ) else null,
+            if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
+        ),
         modifier = Modifier
-            .height(36.dp)
+            .height(38.dp)
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null
@@ -459,7 +516,7 @@ fun BlackPillTab(text: String, isSelected: Boolean, onClick: () -> Unit) {
             AppTextMedium(
                 text = text,
                 fontSize = 13.sp,
-                color = if (isSelected) Color.White else Color.Black
+                color = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
             )
         }
     }
@@ -468,9 +525,9 @@ fun BlackPillTab(text: String, isSelected: Boolean, onClick: () -> Unit) {
 @Composable
 fun CompanyInfoRow(label: String, value: String) {
     Column(modifier = Modifier.padding(vertical = 12.dp)) {
-        AppTextRegular(text = label, fontSize = 12.sp, color = TextSecondary)
+        AppTextRegular(text = label, fontSize = 12.sp, color = MolumulkMutedSlate)
         Spacer(modifier = Modifier.height(4.dp))
-        AppTextBold(text = value, fontSize = 14.sp)
+        AppTextBold(text = value, fontSize = 14.sp, color = MolumulkCharcoal)
     }
 }
 
@@ -484,8 +541,11 @@ fun CompanyBottomBar(
     val context = LocalContext.current
     Surface(
         color = Color.White,
-        shadowElevation = 16.dp, // Top shadow
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, MolumulkBorderDivider),
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
@@ -495,43 +555,42 @@ fun CompanyBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Call Button
-            IconButton(
-                onClick = {
-                    if (!phoneNumber.isNullOrBlank()) {
-                        try {
-                            val intent = Intent(Intent.ACTION_DIAL).apply {
-                                data = Uri.parse("tel:$phoneNumber")
-                            }
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Cannot open dialer", Toast.LENGTH_SHORT).show()
-                        }
-                    } else {
-                        Toast.makeText(context, "Phone number is not available", Toast.LENGTH_SHORT).show()
-                    }
-                },
+            AppImage(
+                resId = R.drawable.ic_call_btn,
+                contentDescription = "Call",
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFEF4444))
-            ) {
-                Icon(
-                    imageVector = ImageVector.vectorResource(id = R.drawable.call),
-                    contentDescription = "Call",
-                    tint = Color.White
-                )
-            }
+                    .size(50.dp)
+                    .clickable {
+                        if (!phoneNumber.isNullOrBlank()) {
+                            try {
+                                val intent = Intent(Intent.ACTION_DIAL).apply {
+                                    data = Uri.parse("tel:$phoneNumber")
+                                }
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Cannot open dialer", Toast.LENGTH_SHORT)
+                                    .show()
+                            }
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Phone number is not available",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+            )
 
-            // View Properties Button
+            // View Properties Button (non-capsule)
             Button(
-                onClick = { navController.navigate(Route.CompanyProperties.createRoute(companyId)) }, // Navigate to properties
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0033AA)),
-                shape = RoundedCornerShape(24.dp),
+                onClick = { navController.navigate(Route.CompanyProperties.createRoute(companyId)) },
+                colors = ButtonDefaults.buttonColors(containerColor = MolumulkPrimaryCoralRed),
+                shape = RoundedCornerShape(MolumulkDimens.PrimaryCtaRadius),
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .height(50.dp)
             ) {
-                AppTextBold(text = "View properties", color = Color.White, fontSize = 16.sp)
+                AppTextBold(text = "View properties", color = Color.White, fontSize = 14.sp)
             }
 
             // Email Button
@@ -551,9 +610,9 @@ fun CompanyBottomBar(
                     }
                 },
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(50.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1F1F1F))
+                    .background(MolumulkCharcoal)
             ) {
                 Icon(
                     imageVector = Icons.Default.Email,
@@ -570,21 +629,23 @@ fun CompanyAgentCard(
     agent: AgentUiModel,
     onViewProfileClick: () -> Unit
 ) {
-    Box(modifier = Modifier.width(170.dp).padding(top = 50.dp)) {
+    Box(modifier = Modifier
+        .width(170.dp)
+        .padding(top = 50.dp)) {
         val agentImageUrl = agent.profilePictureUrl
         val roleText = agent.role
         val ratingText = agent.rating
         val isSuperAgent = agent.isSuperAgent
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(MolumulkDimens.CardCornerRadius),
             colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, MolumulkBorderDivider),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                // Top padding is handled by the Spacer to accommodate the image overlap
             ) {
-                // Spacer matches half the image size + margin + the cutout depth visual
                 Spacer(modifier = Modifier.height(60.dp)) 
                 
                 AppTextMedium(
@@ -593,13 +654,14 @@ fun CompanyAgentCard(
                     textAlign = TextAlign.Center,
                     lineHeight = 16.sp,
                     maxLines = 1,
+                    color = MolumulkCharcoal,
                     modifier = Modifier.padding(horizontal = 10.dp)
                 )
 
                 AppTextRegular(
                     text = roleText,
                     fontSize = 11.sp,
-                    color = TextSecondary, 
+                    color = MolumulkMutedSlate, 
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 10.dp)
                 )
@@ -608,8 +670,8 @@ fun CompanyAgentCard(
                 
                 Button(
                     onClick = onViewProfileClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0033AA)),
-                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MolumulkPrimaryCoralRed),
+                    shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp)
@@ -623,30 +685,42 @@ fun CompanyAgentCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(4.dp)
-                        .clip(RoundedCornerShape(bottomEnd = 10.dp, bottomStart = 10.dp))
-                        .background(Background).padding(horizontal = 10.dp, vertical = 4.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(bottomEnd = 12.dp, bottomStart = 12.dp))
+                        .background(Color(0xFFF9FAFB))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppRatingBar(rating = 4.8f, starSize = 13, maxStars = 1)
                         Spacer(modifier = Modifier.width(4.dp))
-                        AppTextRegular(text = ratingText, fontSize = 11.sp)
+                        AppTextRegular(text = ratingText, fontSize = 11.sp, color = MolumulkCharcoal)
                     }
-                    Box(modifier = Modifier.size(15.dp).clip(CircleShape).background(
-                        if (isSuperAgent)PrimaryColor else colorResource(R.color.darkBlue)
-                    ),
+                    Box(modifier = Modifier
+                        .size(15.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isSuperAgent) MolumulkPrimaryCoralRed else colorResource(R.color.darkBlue)
+                        ),
                         contentAlignment = Alignment.Center) {
                         AppImage(modifier = Modifier.fillMaxSize(),
                             resId = if (isSuperAgent) R.drawable.ic_super_agent else R.drawable.ic_agent) }
                 }
             }
         }
-        Box(modifier = Modifier.size(80.dp).align(Alignment.TopCenter)
-            .offset(y = (-40).dp).clip(CircleShape).background(Background)){
+        Box(modifier = Modifier
+            .size(80.dp)
+            .align(Alignment.TopCenter)
+            .offset(y = (-40).dp)
+            .clip(CircleShape)
+            .background(Background)){
             AppSubComposeAsyncImage(
                 model = agentImageUrl,
                 error = R.drawable.baseline_account_circle_24,
-                modifier = Modifier.padding(5.dp).clip(CircleShape),
+                modifier = Modifier
+                    .padding(5.dp)
+                    .clip(CircleShape),
                 contentScale = ContentScale.Crop
             )
         }
@@ -655,14 +729,19 @@ fun CompanyAgentCard(
 
 @Composable
 fun AwardCardItem(award: AgencyAwardItem) {
-    Card(shape = RoundedCornerShape(12.dp),
+    Card(
+        shape = RoundedCornerShape(MolumulkDimens.CardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = Color.Black),
-        modifier = Modifier.width(320.dp).height(140.dp)
+        modifier = Modifier
+            .width(320.dp)
+            .height(140.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AppImage(modifier = Modifier.fillMaxSize(),resId = R.drawable.awards_bg)
             Column(
-                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -726,10 +805,10 @@ fun CompanyDetailPreview() {
 private fun AgentSearchItem.toUiModel(): AgentUiModel? {
     val agentId = id ?: return null
     val image = profilePicture?.takeIf { it.isNotBlank() }?.let {
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/agents/$it"
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/$it"
     }
     val agencyLogo = agency?.logo?.takeIf { it.isNotBlank() }?.let {
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/agency/$it"
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/$it"
     }
     return AgentUiModel(
         id = agentId,

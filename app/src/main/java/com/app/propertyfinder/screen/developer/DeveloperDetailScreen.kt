@@ -108,8 +108,8 @@ fun DeveloperDetailScreen(
     val snackbarManager = rememberSnackbarManager()
     val developerBaseUrl = PrefUtils.getString(
         Constants.TAG_URL_DEVELOPER_IMG,
-        "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/"
-    ).orEmpty().ifBlank { "https://d1dp1oh0ra5b0z.cloudfront.net/img/developer/" }
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/" }
     LaunchedEffect(developerId) {
         developerId?.takeIf { it.isNotBlank() }?.let { id ->
             userViewModel.getDeveloperProfile(id)
