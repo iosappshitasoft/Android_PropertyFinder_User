@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -453,10 +454,15 @@ fun CompanyCard(company: AgencySearchItem, onClick: () -> Unit) {
                 }
                 
                 // Arrow
-                Icon(
+             /*   Icon(
                     imageVector = Icons.Default.KeyboardArrowRight,
                     contentDescription = "Details",
                     tint = MolumulkCharcoal,
+                    modifier = Modifier.size(20.dp)
+                )*/
+                Image(
+                    painter = painterResource(id = R.drawable.next),
+                    contentDescription = "Details",
                     modifier = Modifier.size(20.dp)
                 )
             }

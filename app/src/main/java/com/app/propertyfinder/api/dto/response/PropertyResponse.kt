@@ -58,8 +58,11 @@ data class PropertyListItem(
     @SerializedName("amenities")
     val amenities: List<PropertyAmenity> = emptyList(),
 
+    /*@SerializedName("price")
+    val price: Int? = null,*/
+
     @SerializedName("price")
-    val price: Int? = null,
+    val price: Long? = null,
 
     @SerializedName("serviceCharges")
     val serviceCharges: Int? = null,

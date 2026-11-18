@@ -311,7 +311,7 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
                 // 🔹 White Card Content
                 Box(modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(color = Color.White,
                         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                    .fillMaxHeight(0.78f)
+                    .fillMaxHeight(0.70f)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()
                         .verticalScroll(rememberScrollState())

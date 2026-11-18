@@ -14,7 +14,11 @@
     <color name="textprimary">#222222</color>
     <color name="splash_primary">#FFEA3934</color>
     <color name="light_red">#F1AAA8</color>
+<!--
     <color name="darkBlue">#0832AE</color>
+-->
+    <color name="darkBlue">#FF5A5F</color>
+
     <color name="mediumBlue">#5372CF</color>
     <color name="lightBlue">#A0B1E3</color>
     <color name="green">#00A663</color>

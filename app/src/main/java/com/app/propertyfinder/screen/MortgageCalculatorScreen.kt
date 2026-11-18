@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -58,13 +59,16 @@ import com.app.propertyfinder.ui.components.AppTextMedium
 import com.app.propertyfinder.ui.components.AppTextRegular
 import com.app.propertyfinder.ui.components.AppTextSemiBold
 import com.app.propertyfinder.ui.theme.Background
-import com.google.accompanist.systemuicontroller.rememberSystemUiController
-import kotlinx.coroutines.delay
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
+import com.app.propertyfinder.ui.theme.MolumulkCharcoal
+import com.app.propertyfinder.ui.theme.MolumulkDimens
+import com.app.propertyfinder.ui.theme.MolumulkLightCoralTint
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import com.app.propertyfinder.ui.theme.PrimaryBlue
 import com.app.propertyfinder.ui.theme.PrimaryColor
 import com.app.propertyfinder.ui.theme.TextPrimary
 import com.app.propertyfinder.ui.theme.UnfocusBorderColor
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 
 @Preview(showBackground = true, showSystemUi = true)
@@ -246,21 +250,26 @@ fun MortgageChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (isSelected) TextPrimary else Color.White,
-        border = if (!isSelected) BorderStroke(1.dp, UnfocusBorderColor) else null,
-        modifier = Modifier.height(33.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            AppTextSemiBold(
-                text = text,
-                modifier = Modifier.padding(horizontal = 15.dp),
-                color = if (isSelected) Color.White else TextPrimary,
-                fontSize = 12.sp
+    Box(
+        modifier = Modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(MolumulkDimens.InputCornerRadius))
+            .background(if (isSelected) MolumulkLightCoralTint else Color.White)
+            .border(
+                width = 1.dp,
+                color = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider,
+                shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius)
             )
-        }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        AppTextSemiBold(
+            text = text,
+            color = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal,
+            fontSize = 12.sp,
+            maxLines = 1
+        )
     }
 }
 
@@ -714,7 +723,7 @@ fun MortgageCalculatorContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFFEA3934)
             )

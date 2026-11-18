@@ -62,7 +62,7 @@ data class ProjectBedroomRange(
 
 data class ProjectLaunchPrice(
     @SerializedName("startingFrom")
-    val startingFrom: Int? = null,
+    val startingFrom: Long? = null,
     @SerializedName("currency")
     val currency: String? = null
 )

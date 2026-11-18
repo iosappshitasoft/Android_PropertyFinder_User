@@ -3,13 +3,17 @@ package com.app.propertyfinder.ui.theme
 import androidx.compose.ui.graphics.Color
 
 val PrimaryColor = Color(0xFFEA3934)
-val PrimaryBlue = Color(0xFF0D47A1)
+//val PrimaryBlue = Color(0xFF0D47A1)
+val PrimaryBlue = Color(0xFFFF5A5F)
+
 val TextPrimary = Color(0xFF222222)
 val TextSecondary = Color(0xFF707070)
 
 val DividerColor = Color(0x1A222222)
 val SuccessColor = Color(0xFF4CAF50)
-val TabPrimary = Color(0xFF0832AE)
+//val TabPrimary = Color(0xFF0832AE)
+val TabPrimary = Color(0xFFFF5A5F)
+
 val ErrorColor = Color(0xFFFF0000)
 val OTPVerifiedBtn = Color(0xFF00A663)
 val PrimaryColorDisable = Color(0x80EA3934)

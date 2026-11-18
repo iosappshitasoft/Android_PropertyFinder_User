@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +22,7 @@ import com.app.propertyfinder.R
 // Touch target >= 44dp, Border: MolumulkBorderDivider (#E7ECF4)
 // =========================================================================
 import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
+import com.app.propertyfinder.ui.theme.MolumulkDimens
 
 @Composable
 fun SocialLoginRow(
@@ -36,8 +37,8 @@ fun SocialLoginRow(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(CircleShape)
-                .border(BorderStroke(1.dp, MolumulkBorderDivider), CircleShape)
+                .clip(RoundedCornerShape(MolumulkDimens.PrimaryCtaRadius))
+                .border(BorderStroke(1.dp, MolumulkBorderDivider), RoundedCornerShape(MolumulkDimens.PrimaryCtaRadius))
                 .clickable { onGoogleClick() }
                 .padding(10.dp),
             contentAlignment = Alignment.Center

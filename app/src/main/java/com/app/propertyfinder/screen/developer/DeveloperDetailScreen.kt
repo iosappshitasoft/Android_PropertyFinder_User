@@ -58,7 +58,13 @@ import com.app.propertyfinder.ui.components.AppTextLight
 import com.app.propertyfinder.ui.components.AppTextMedium
 import com.app.propertyfinder.ui.components.AppTextSemiBold
 import com.app.propertyfinder.ui.components.HomePropertyItem
+import androidx.compose.foundation.border
 import com.app.propertyfinder.ui.theme.Background
+import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
+import com.app.propertyfinder.ui.theme.MolumulkCharcoal
+import com.app.propertyfinder.ui.theme.MolumulkDimens
+import com.app.propertyfinder.ui.theme.MolumulkLightCoralTint
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import com.app.propertyfinder.ui.theme.PrimaryBlue
 import com.app.propertyfinder.ui.theme.PropertyFinderTheme
 import com.app.propertyfinder.utils.Constants
@@ -359,15 +365,15 @@ fun DeveloperDetailScreen(
 
                                 // Badge Pill
                                 Surface(
-                                    shape = RoundedCornerShape(50.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     color = Color.White,
                                     border = BorderStroke(1.dp, Color.LightGray)
                                 ) {
-                                    AppTextLight(
+                                    AppTextBold(
                                         text = "$projectsCount Projects",
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         modifier = Modifier.padding(
-                                            horizontal = 8.dp,
+                                            horizontal = 12.dp,
                                         )
                                     )
                                 }
@@ -654,22 +660,28 @@ fun SmallFilterChip(
     isSelected: Boolean = false,
     onClick: () -> Unit = {}
 ) {
-    Surface(
-        shape = RoundedCornerShape(50.dp),
-        border = BorderStroke(1.dp, if (isSelected) Color.Transparent else Color.LightGray),
-        color = if (isSelected) Color.Black else Color.White,
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50.dp))
-            .clickable { onClick() }
+            .height(36.dp)
+            .clip(RoundedCornerShape(MolumulkDimens.InputCornerRadius))
+            .background(if (isSelected) MolumulkLightCoralTint else Color.White)
+            .border(
+                width = 1.dp,
+                color = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider,
+                shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
     ) {
         Row(
-            modifier = Modifier.height(33.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AppTextSemiBold(
                 text = text,
                 fontSize = 12.sp,
-                color = if (isSelected) Color.White else colorResource(id = R.color.textprimary)
+                color = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal,
+                maxLines = 1
             )
             if (text != "All") {
                 Spacer(modifier = Modifier.width(4.dp))
@@ -677,7 +689,7 @@ fun SmallFilterChip(
                     painter = painterResource(id = R.drawable.arrow_down),
                     contentDescription = null,
                     modifier = Modifier.size(8.dp),
-                    tint = if (isSelected) Color.White else colorResource(id = R.color.textprimary)
+                    tint = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
                 )
             }
         }

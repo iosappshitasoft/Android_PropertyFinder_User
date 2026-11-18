@@ -121,7 +121,7 @@ data class SavedPropertyListItem(
             bathrooms = bathrooms,
             area = area,
             amenities = amenities.map { it.toPropertyAmenity() },
-            price = price,
+            price = price?.toLong(),
             serviceCharges = serviceCharges,
             currency = currency,
             images = images,

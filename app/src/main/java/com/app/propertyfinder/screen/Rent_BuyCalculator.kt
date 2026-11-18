@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,6 +80,8 @@ import com.app.propertyfinder.api.dto.response.RentVsBuyMonthlyPaymentBreakdown
 import com.app.propertyfinder.api.dto.response.RentVsBuyPaymentBreakdown
 import com.app.propertyfinder.api.dto.response.RentVsBuyYearlyComparisonItem
 import com.app.propertyfinder.api.network.ApiResult
+import com.app.propertyfinder.api.network.UiState
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.app.propertyfinder.api.viewmodel.PropertyViewModel
 import com.app.propertyfinder.api.viewmodel.RentVsBuyViewModel
 import com.app.propertyfinder.navigation.Route
@@ -108,19 +111,21 @@ fun RentButCalculatorPreview(){
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RentBuyCalculatorScreen(navController: NavController){
+fun RentBuyCalculatorScreen(
+    navController: NavController,
+    viewModel: PropertyViewModel? = if (LocalInspectionMode.current) null else hiltViewModel(),
+    rentVsBuyViewModel: RentVsBuyViewModel? = if (LocalInspectionMode.current) null else hiltViewModel()
+) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val viewModel: PropertyViewModel = hiltViewModel()
-    val rentVsBuyViewModel: RentVsBuyViewModel = hiltViewModel()
-    val masterDataState by viewModel.masterDataState.collectAsStateWithLifecycle()
-    val rentVsBuyCalculateState by rentVsBuyViewModel.calculateState.collectAsStateWithLifecycle()
-    val rentVsBuyBreakdownState by rentVsBuyViewModel.paymentBreakdownState.collectAsStateWithLifecycle()
+    val masterDataState by (viewModel?.masterDataState ?: remember { MutableStateFlow(UiState()) }).collectAsStateWithLifecycle()
+    val rentVsBuyCalculateState by (rentVsBuyViewModel?.calculateState ?: remember { MutableStateFlow(UiState()) }).collectAsStateWithLifecycle()
+    val rentVsBuyBreakdownState by (rentVsBuyViewModel?.paymentBreakdownState ?: remember { MutableStateFlow(UiState()) }).collectAsStateWithLifecycle()
 
     var chipSelectedIndex by remember { mutableStateOf(0) }
     var selectedResidencyValue by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        viewModel.getMasterData("residencystatus") { response ->
+        viewModel?.getMasterData("residencystatus") { response ->
             when (response) {
                 is ApiResult.Success -> Unit
                 is ApiResult.Error -> Unit
@@ -277,7 +282,7 @@ fun RentBuyCalculatorScreen(navController: NavController){
         delay(350)
         lastRequestKey = requestKey
 
-        rentVsBuyViewModel.calculate(request) { }
+        rentVsBuyViewModel?.calculate(request) { }
     }
 
     var actionExpanded by remember { mutableStateOf(false) }
@@ -428,7 +433,7 @@ fun RentBuyCalculatorScreen(navController: NavController){
                                 val annualRentInt = annualRentPrice.roundToInt().coerceAtLeast(1)
                                 val monthlyRentInt = (annualRentInt / 12f).roundToInt().coerceAtLeast(1)
                                 val downPaymentInt = (purchaseInt * downPayment).roundToInt().coerceAtLeast(0)
-                                rentVsBuyViewModel.calculatePaymentBreakdown(
+                                rentVsBuyViewModel?.calculatePaymentBreakdown(
                                     request = RentVsBuyCalculateRequest(
                                         purchasePrice = purchaseInt,
                                         residencyStatus = residencyCode,
@@ -453,7 +458,7 @@ fun RentBuyCalculatorScreen(navController: NavController){
                             showBreakdownSheet = true
                         },
                         modifier = Modifier.height(40.dp),
-                        shape = RoundedCornerShape(25.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colorResource(R.color.darkBlue)
                         )

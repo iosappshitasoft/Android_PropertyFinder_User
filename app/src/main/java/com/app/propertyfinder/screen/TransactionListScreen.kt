@@ -137,9 +137,16 @@ fun TransactionListScreen(
                 items(sortFilters) { filter ->
                     val isSelected = filter == selectedSortFilter
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isSelected) Color.Black else Color.White,
+                        shape = RoundedCornerShape(12.dp),
+                      /*  color = if (isSelected) Color.Black else Color.White,
                         border = if (!isSelected) BorderStroke(1.dp, Color(0xFFE0E0E0)) else null,
+                       */
+                        color = if (isSelected) Color(0xFFFFEEEC) else Color(0xFFF7F7F7),
+                        border = if (isSelected) {
+                            BorderStroke(1.dp, PrimaryColor)
+                        } else {
+                            null
+                        },
                         modifier = Modifier
                             .height(36.dp)
                             .clickable { selectedSortFilter = filter }
@@ -148,7 +155,7 @@ fun TransactionListScreen(
                             AppTextBold(
                                 text = filter,
                                 fontSize = 12.sp,
-                                color = if (isSelected) Color.White else Color.Black
+                                color = if (isSelected) PrimaryColor else Color.Black
                             )
                         }
                     }

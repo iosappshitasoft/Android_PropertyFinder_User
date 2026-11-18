@@ -500,7 +500,7 @@ fun MortgageQuoteScreen(navController: NavController) {
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 20.dp)
                     .height(54.dp),
-                shape = RoundedCornerShape(50.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(R.color.splash_primary))
             ) {
                 AppTextMedium(

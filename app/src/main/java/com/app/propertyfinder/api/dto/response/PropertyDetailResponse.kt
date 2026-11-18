@@ -48,7 +48,7 @@ data class PropertyDetail(
     val lastModifiedAt: String? = null,
 
     @SerializedName("price")
-    val price: Int? = null,
+    val price: Long? = null,
 
     @SerializedName("currency")
     val currency: String? = null,
@@ -303,7 +303,7 @@ data class RelatedPropertyItem(
     val area: PropertyArea? = null,
 
     @SerializedName("price")
-    val price: Int? = null,
+    val price: Long? = null,
 
     @SerializedName("currency")
     val currency: String? = null,
@@ -383,7 +383,7 @@ data class NearbyPlaceItem(
 
 data class MortgageCalculatorDefaults(
     @SerializedName("purchasePrice")
-    val purchasePrice: Int? = null,
+    val purchasePrice: Long? = null,
 
     @SerializedName("residencyStatus")
     val residencyStatus: String? = null,

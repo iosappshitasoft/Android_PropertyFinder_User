@@ -785,7 +785,7 @@ fun NearestPointsItem(name: String,value: String) {
     }
 }
 
-@Composable
+/*@Composable
 fun FilterChip(text: String) {
     Box(
         modifier = Modifier
@@ -803,7 +803,39 @@ fun FilterChip(text: String) {
             )
         }
     }
+}*/
+
+@Composable
+fun FilterChip(text: String) {
+    Box(
+        modifier = Modifier
+            .height(35.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White)
+            .clickable { }
+            .padding(horizontal = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxHeight(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppTextMedium(
+                text = text,
+                color = Color.Black,
+                fontSize = 12.sp
+            )
+
+            AppSpacerH(5)
+
+            AppIcon(
+                resId = R.drawable.arrow_down,
+                modifier = Modifier.size(10.dp),
+                tint = Color.Black
+            )
+        }
+    }
 }
+
     @Composable
 fun PriceChart() {
     val redColor = colorResource(R.color.splash_primary)

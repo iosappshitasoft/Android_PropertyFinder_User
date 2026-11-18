@@ -147,13 +147,13 @@ private fun regulatoryField(value: String?): String =
     value?.takeIf { it.isNotBlank() } ?: "—"
 
 /** Formats a price integer as compact string: 1000 → "1K", 1_500_000 → "1.5M" */
-private fun formatCompactPrice(price: Int): String {
+private fun formatCompactPrice(price: Long): String {
     return when {
-        price >= 1_000_000 -> {
+        price >= 1_000_000L -> {
             val m = price / 1_000_000.0
             if (m % 1 == 0.0) "${m.toInt()}M" else "${String.format("%.1f", m)}M"
         }
-        price >= 1_000 -> {
+        price >= 1_000L -> {
             val k = price / 1_000.0
             if (k % 1 == 0.0) "${k.toInt()}K" else "${String.format("%.1f", k)}K"
         }
@@ -1212,7 +1212,9 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                                 when (response) {
                                     is ApiResult.Success -> {
                                         val whatsappUrl = response.body.data?.whatsappUrl
-                                        openWhatsApp(context, whatsappUrl!!)
+                                        if (!whatsappUrl.isNullOrBlank()) {
+                                            openWhatsApp(context, whatsappUrl)
+                                        }
                                         userViewModel.clearCreateInquiryState()
                                     }
 
@@ -1531,14 +1533,14 @@ fun AgentSection(propertyDetail: PropertyDetail, navController: NavHostControlle
                     }
 
                     AppSpacerV(5)
-                    AppTextBold(text = propertyDetail.agent?.fullName.toString(), fontSize = 13.sp)
+                    AppTextBold(text = propertyDetail.agent?.fullName.orEmpty(), fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppRatingBarWhite(rating = propertyDetail.agent?.ratings?.average?.toFloat()!!,
+                        AppRatingBarWhite(rating = propertyDetail.agent?.ratings?.average?.toFloat() ?: 0f,
                             maxStars = 5, starSize = 12)
                         AppSpacerH(6)
 
                         // Rating value
-                        AppTextRegular(fontSize = 12.sp, text = "${propertyDetail.agent?.ratings?.average}/${propertyDetail.agent?.ratings?.totalCount}")
+                        AppTextRegular(fontSize = 12.sp, text = "${propertyDetail.agent?.ratings?.average ?: 0}/${propertyDetail.agent?.ratings?.totalCount ?: 0}")
                     }
                 }
             }
@@ -1550,7 +1552,7 @@ fun AgentSection(propertyDetail: PropertyDetail, navController: NavHostControlle
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppTextRegular(text = "Response time", fontSize = 13.sp)
-                AppTextSemiBold(text = propertyDetail.agent?.responseTime!!, fontSize = 13.sp )
+                AppTextSemiBold(text = propertyDetail.agent?.responseTime ?: "--", fontSize = 13.sp )
             }
 
             AppSpacerV(8)
@@ -1563,7 +1565,7 @@ fun AgentSection(propertyDetail: PropertyDetail, navController: NavHostControlle
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppTextRegular(text = "Closed deals", fontSize = 13.sp)
-                AppTextSemiBold(text = propertyDetail.agent?.closedDeals.toString(), fontSize = 13.sp )
+                AppTextSemiBold(text = propertyDetail.agent?.closedDeals?.toString() ?: "0", fontSize = 13.sp )
             }
 
             AppSpacerV(8)
@@ -1590,7 +1592,7 @@ fun AgentSection(propertyDetail: PropertyDetail, navController: NavHostControlle
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp).
             border(width = 1.dp, color = Color.Black, shape = RoundedCornerShape(MolumulkDimens.PrimaryCtaRadius))) {
                 PrimaryRoundButton(
-                    text = "see agent properties (${propertyDetail.agent?.statistics?.totalListings})",
+                    text = "see agent properties (${propertyDetail.agent?.statistics?.totalListings ?: 0})",
                     onClick = {
                         val agentId = propertyDetail.agent?.id?.toString() ?: return@PrimaryRoundButton
                         navController.navigate(Route.Agents_Properties.createRoute(agentId))
@@ -2143,9 +2145,9 @@ fun PropertyLocationSection(
                 AppSpacerH(10)
                 Column(modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    AppTextBold(text = propertyDetail.title!!, fontSize = 13.sp, lineHeight = 16.sp)
+                    AppTextBold(text = propertyDetail.title.orEmpty(), fontSize = 13.sp, lineHeight = 16.sp)
                     AppSpacerV(2)
-                    AppTextLight(text = propertyDetail.location?.fullAddress!!, lineHeight = 16.sp)
+                    AppTextLight(text = propertyDetail.location?.fullAddress.orEmpty(), lineHeight = 16.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         AppRatingBar(rating = 0f, maxStars = 5, starSize = 12)
                         AppTextRegular(text = "0/5", fontSize = 12.sp )

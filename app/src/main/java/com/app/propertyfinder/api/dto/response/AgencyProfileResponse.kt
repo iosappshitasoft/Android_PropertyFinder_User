@@ -213,7 +213,7 @@ data class AgencyPropertyItem(
     val images: List<AgencyPropertyImageItem> = emptyList(),
 
     @SerializedName("price")
-    val price: Int? = null,
+    val price: Long? = null,
 
     @SerializedName("currency")
     val currency: String? = null,

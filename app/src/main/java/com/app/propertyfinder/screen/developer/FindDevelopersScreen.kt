@@ -2,6 +2,7 @@ package com.app.propertyfinder.screen.developer
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,6 +76,7 @@ import com.app.propertyfinder.ui.components.AppTextLight
 import com.app.propertyfinder.ui.components.AppTextRegular
 import com.app.propertyfinder.ui.components.SearchTopBar
 import com.app.propertyfinder.ui.theme.Background
+import com.app.propertyfinder.ui.theme.PrimaryColor
 import com.app.propertyfinder.ui.theme.PropertyFinderTheme
 import com.app.propertyfinder.utils.Constants
 import com.app.propertyfinder.utils.PrefUtils
@@ -246,7 +248,7 @@ fun EmiratesDropdown(selectedEmirate: String, onClick: () -> Unit) {
             .width(300.dp)
             .height(42.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(50.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, Color(0xFFE0E0E0)),
         color = Color.White
     ) {
@@ -322,9 +324,26 @@ private fun EmiratesBottomSheet(
                         modifier = Modifier
                             .height(45.dp)
                             .fillMaxWidth()
-                            .background(
+                            /*.background(
                                 if (isSelected) Color.Black else Color(0xFFF5F5F5),
-                                shape = RoundedCornerShape(50.dp)
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable(onClick = {
+                                onSelect(option)
+                            })*/
+                            .background(
+                                color = if (isSelected) Color(0xFFFFEEEC) else Color(0xFFF7F7F7),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .then(
+                                if (isSelected) {
+                                    Modifier.border(
+                                        BorderStroke(1.dp, PrimaryColor),
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             )
                             .clickable(onClick = {
                                 onSelect(option)
@@ -334,7 +353,7 @@ private fun EmiratesBottomSheet(
                     ) {
                         Text(
                             text = option,
-                            color = if (isSelected) Color.White else Color.Black,
+                            color = if (isSelected) PrimaryColor else Color.Black,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )

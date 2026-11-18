@@ -78,7 +78,7 @@ data class ContactedPropertyDetails(
     @SerializedName("listingType")
     val listingType: PropertyListingType? = null,
     @SerializedName("price")
-    val price: Int? = null,
+    val price: Long? = null,
     @SerializedName("currency")
     val currency: String? = null,
     @SerializedName("images")

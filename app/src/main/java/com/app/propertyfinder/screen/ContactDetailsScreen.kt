@@ -48,6 +48,8 @@ import com.app.propertyfinder.ui.components.*
 import com.app.propertyfinder.ui.theme.FocusBorderColor
 import com.app.propertyfinder.ui.theme.PrimaryColor
 import com.app.propertyfinder.ui.theme.PropertyFinderTheme
+import com.app.propertyfinder.ui.theme.MolumulkDimens
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import com.app.propertyfinder.ui.theme.TextPrimary
 import com.app.propertyfinder.ui.theme.TextSecondary
 import com.app.propertyfinder.ui.theme.UnfocusBorderColor
@@ -460,7 +462,9 @@ fun ContactDetailsScreen(navController: NavController) {
 
                         PrimaryRoundButton(
                             text = stringResource(R.string.next),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            containerColor = MolumulkPrimaryCoralRed,
+                            cornerRadius = MolumulkDimens.PrimaryCtaRadius
                         ) {
                             if (phoneNumber.length != countryMaxLength) {
                                 errorMessage = if (phoneNumber.isEmpty()) "Kindly enter the mobile number" else "kindly enter a valid mobile number"

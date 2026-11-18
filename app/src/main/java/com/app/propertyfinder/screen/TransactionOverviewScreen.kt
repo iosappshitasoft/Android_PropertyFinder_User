@@ -183,7 +183,7 @@ fun TransactionOverviewScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFEF4444)
                     ),
-                    shape = RoundedCornerShape(25.dp)
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     AppTextBold(
                         text = "See all transactions",
@@ -979,27 +979,35 @@ fun PriceBottomSheet(
 
 @Composable
 fun FilterChipWithIcon(text: String, isDark: Boolean = false, onClick: () -> Unit = {}) {
-    Surface(
-        color = if (isDark) Color.Black else Color.White,
-        border = if (!isDark) BorderStroke(1.dp, Color(0xFFE0E0E0)) else null,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.height(33.dp).clickable(onClick = onClick)
+    Box(
+        modifier = Modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(MolumulkDimens.InputCornerRadius))
+            .background(if (isDark) MolumulkLightCoralTint else Color.White)
+            .border(
+                width = 1.dp,
+                color = if (isDark) MolumulkPrimaryCoralRed else MolumulkBorderDivider,
+                shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             AppTextSemiBold(
                 text = text,
                 fontSize = 12.sp,
-                color = if (isDark) Color.White else TextPrimary
+                color = if (isDark) MolumulkPrimaryCoralRed else MolumulkCharcoal,
+                maxLines = 1
             )
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 painter = painterResource(id = R.drawable.arrow_down),
                 contentDescription = null,
                 modifier = Modifier.size(8.dp),
-                tint = if (isDark) Color.White else TextPrimary
+                tint = if (isDark) MolumulkPrimaryCoralRed else MolumulkCharcoal
             )
         }
     }

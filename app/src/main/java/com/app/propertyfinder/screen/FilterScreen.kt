@@ -1390,10 +1390,10 @@ fun FilterAmenityItem(
         )
         if (isSelected) {
             AppImage(
-                resId = R.drawable.tick,
+                resId = R.drawable.ic_tick_selected,
                 contentDescription = "Selected",
                 modifier = Modifier.size(18.dp),
-                tint = MolumulkPrimaryCoralRed
+               // tint = MolumulkPrimaryCoralRed
             )
         }
     }
