@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -51,10 +54,27 @@ import com.app.propertyfinder.ui.theme.MolumulkSuccessGreen
 import com.app.propertyfinder.ui.theme.MolumulkWhatsAppGreen
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Shadow
+import com.app.propertyfinder.ui.theme.AppFontFamily
 import com.app.propertyfinder.utils.Constants
 import com.app.propertyfinder.utils.PrefUtils
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import java.time.Duration
@@ -64,6 +84,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.Locale.getDefault
 
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.tooling.preview.Preview
+import com.app.propertyfinder.api.dto.response.PropertyType
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -77,13 +104,13 @@ fun HomePropertyItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .clickable {
                 propertyModel.id?.let { clickedId ->
                     onClick(clickedId)
                 }
             },
-        shape = RoundedCornerShape(MolumulkDimens.CardCornerRadius),
+        shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(0.5.dp, MolumulkBorderDivider),
         colors = CardDefaults.cardColors(
             containerColor = Color.White
@@ -92,7 +119,7 @@ fun HomePropertyItem(
             defaultElevation = 0.dp
         )
     ) {
-        Column(modifier = Modifier) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             val propertyImageBaseUrl = PrefUtils.getString(
                 Constants.TAG_URL_PROPERTY_IMG,
                 "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/property/"
@@ -115,12 +142,12 @@ fun HomePropertyItem(
             } else {
                 primaryOrFirstImage?.let { projectImageBaseUrl + it }.orEmpty()
             }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(3.dp)
-                    .height(210.dp)
-                    .clip(RoundedCornerShape(topEnd = MolumulkDimens.CardCornerRadius, topStart = MolumulkDimens.CardCornerRadius))
+                    .height(175.dp)
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             ) {
                 SubcomposeAsyncImage(
                     model = imageUrl,
@@ -156,49 +183,50 @@ fun HomePropertyItem(
                         }
                     }
                 )
-                if (from == "home"){
-                    Box(
-                        modifier = Modifier
-                            .align(alignment = Alignment.TopStart)
-                            .width(70.dp)
-                            .height(50.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AppSubComposeAsyncImage(
-                            model = buildImageUrl(developerImageBaseUrl, propertyModel.agency?.profilePicture),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .padding(top = 3.dp, start = 3.dp)
-                                .clip(RoundedCornerShape(8.dp)),
+
+                // Same order as iOS: project, then rent, otherwise Featured.
+                val isProject = from == "new_project"
+                val isRentProperty = propertyModel.rentPricing != null ||
+                    propertyModel.listingType?.transaction.orEmpty().contains("rent", ignoreCase = true) ||
+                    propertyModel.listingType?.slug.orEmpty().contains("rent", ignoreCase = true) ||
+                    propertyModel.listingType?.name.orEmpty().contains("rent", ignoreCase = true)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 12.dp, start = 12.dp)
+                ) {
+                    when {
+                        isProject -> ListingCornerBadge(
+                            label = "New Project",
+                            background = Color.White,
+                            contentColor = Color(0xFF1B0078),
+                            icon = Icons.Filled.Star
                         )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .align(alignment = Alignment.TopStart)
-                            .width(70.dp)
-                            .height(50.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AppSubComposeAsyncImage(
-                            model = buildImageUrl(developerImageBaseUrl, propertyModel.developer?.logo),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .padding(top = 3.dp, start = 3.dp)
-                                .clip(RoundedCornerShape(8.dp)),
+                        isRentProperty -> ListingCornerBadge(
+                            label = "For Rent",
+                            background = Color(0xFFEA3934),
+                            contentColor = Color.White,
+                            icon = Icons.Filled.Home
+                        )
+                        else -> ListingCornerBadge(
+                            label = "Featured",
+                            background = Color(0xFF1B0078),
+                            contentColor = Color.White,
+                            icon = Icons.Filled.Star
                         )
                     }
                 }
 
-                if (from == "home") {
+                // Top-Right: Favorite icon circle button (Figma style)
+                if (from == "home" || from == "new_project") {
                     Box(
                         modifier = Modifier
-                            .align(alignment = Alignment.TopEnd)
-                            .padding(top = 8.dp, end = 8.dp)
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .align(Alignment.TopEnd)
+                            .padding(top = 12.dp, end = 12.dp)
+                            .size(30.dp)
+                            .clip(CircleShape)
                             .background(
-                                color = if (isSaved) MolumulkPrimaryCoralRed else Color.Black.copy(alpha = 0.5f)
+                                color = if (isSaved) Color(0xFFFFEAEA) else Color.White.copy(alpha = 0.85f)
                             )
                             .clickable {
                                 propertyModel.id?.let { onSaveClick(it) }
@@ -208,45 +236,163 @@ fun HomePropertyItem(
                         AppImage(
                             resId = if (isSaved) R.drawable.heart_filled else R.drawable.heart,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                            tint = if (isSaved) MolumulkPrimaryCoralRed else Color(0xFF222222),
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }
-                // Tags bottom right
-                Column(modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 5.dp, bottom = 5.dp),
+
+                // Bottom-Left: Time info (e.g. "Listed 276 days ago" / "10 mins ago")
+                if (from == "home") {
+                    val rawTimeAgo = getTimeAgo(propertyModel.publishedAt)
+                    if (rawTimeAgo.isNotBlank()) {
+                        val displayTime = if (rawTimeAgo.startsWith("Listed", ignoreCase = true)) {
+                            rawTimeAgo
+                        } else {
+                            "Listed $rawTimeAgo"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 12.dp, bottom = 12.dp)
+                        ) {
+                            Text(
+                                text = displayTime,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                style = TextStyle(
+                                    shadow = Shadow(
+                                        color = Color.Black.copy(alpha = 0.6f),
+                                        blurRadius = 4f
+                                    )
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // Bottom-Right: Status badges (Verified / Super Agent / New Project status)
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 12.dp, bottom = 12.dp),
                     horizontalAlignment = Alignment.End
                 ) {
+/*
                     if (from == "home") {
-                        if (propertyModel.isVerified == true) {
-                            ColorTagBoxWithImage(
-                                text = "VERIFIED",
-                                bgColor = MolumulkSuccessGreen,
-                                textColor = Color.White,
-                                icon = R.drawable.verified_user
-                            )
-                            AppSpacerV(5)
-                        }
                         val agentType = propertyModel.agent?.agentType.orEmpty()
-                        if (agentType.isNotBlank() && agentType == "superagent") {
-                            ColorTagBoxWithImage(
-                                text = "SUPERAGENT",
-                                bgColor = MolumulkPrimaryCoralRed,
-                                textColor = Color.White,
-                                icon = R.drawable.ic_super_agent
-                            )
-                            AppSpacerV(5)
+                        if (agentType.isNotBlank() && agentType.equals("superagent", ignoreCase = true)) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(MolumulkPrimaryCoralRed)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.ic_super_agent,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                                AppSpacerH(4)
+                                AppTextBold(
+                                    text = "SUPERAGENT",
+                                    color = Color.White,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            AppSpacerV(4)
                         }
-                        if (propertyModel.propertyType?.name?.isNotEmpty() == true) {
-                            ColorTagBox(
-                                text = propertyModel.propertyType.name,
-                                bgColor = Color.White.copy(alpha = 0.9f),
-                                textColor = MolumulkCharcoal
-                            )
+
+                        if (propertyModel.isVerified == true) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(MolumulkSuccessGreen)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.verified_user,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                                AppSpacerH(4)
+                                AppTextBold(
+                                    text = "VERIFIED",
+                                    color = Color.White,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        } else if (propertyModel.propertyType?.name?.isNotEmpty() == true) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color.White.copy(alpha = 0.9f))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                AppTextBold(
+                                    text = propertyModel.propertyType.name,
+                                    fontSize = 10.sp,
+                                    color = MolumulkCharcoal
+                                )
+                            }
                         }
-                    } else {
+                    }
+*/
+                    if (from == "home") {
+                        val agentType = propertyModel.agent?.agentType.orEmpty()
+
+                        if (agentType.equals("superagent", ignoreCase = true)) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MolumulkPrimaryCoralRed)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.ic_super_agent,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                                AppSpacerH(4)
+                                AppTextBold(
+                                    text = "SUPERAGENT",
+                                    color = Color.White,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            AppSpacerV(4)
+                        }
+
+                        if (propertyModel.isVerified == true) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MolumulkSuccessGreen)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.verified_user,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                                AppSpacerH(4)
+                                AppTextBold(
+                                    text = "VERIFIED",
+                                    color = Color.White,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                    else {
                         val completionStatus = propertyModel.completionStatus.orEmpty()
                         val deliveryQuarter = propertyModel.deliveryQuarter.orEmpty()
                         val saleStarted = propertyModel.saleStarted.orEmpty()
@@ -271,83 +417,125 @@ fun HomePropertyItem(
                         }
                     }
                 }
-                // Text bottom left
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 8.dp, bottom = 8.dp),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    if (from == "home") {
+            }
+
+            // Card Body (Figma Layout)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                // 1. Price (Top of card content in deep purple/indigo)
+                val currency = propertyModel.currency?.ifBlank { "AED" } ?: "AED"
+                val yearlyRent = propertyModel.rentPricing?.yearly
+                val priceText = if (from == "home") {
+                    if (yearlyRent != null && yearlyRent > 0) {
+                        val formatted = try {
+                            java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(yearlyRent)
+                        } catch (e: Exception) {
+                            yearlyRent.toString()
+                        }
+                        "$currency $formatted / ${stringResource(R.string.yearly)}"
+                    } else if (propertyModel.price != null && propertyModel.price > 0) {
+                        val formatted = try {
+                            java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(propertyModel.price)
+                        } catch (e: Exception) {
+                            propertyModel.price.toString()
+                        }
+                        "$currency $formatted"
+                    } else {
+                        ""
+                    }
+                } else {
+                    val launchPrice = propertyModel.price
+                    if (launchPrice != null && launchPrice > 0) {
+                        val formatted = try {
+                            java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(launchPrice)
+                        } catch (e: Exception) {
+                            launchPrice.toString()
+                        }
+                        "$currency $formatted"
+                    } else {
+                        "Coming soon"
+                    }
+                }
+
+                if (priceText.isNotBlank()) {
+                    val slashIndex = priceText.indexOf(" /")
+                    if (slashIndex != -1) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            AppTextBold(
+                                text = priceText.substring(0, slashIndex).trim(),
+                                fontSize = 18.sp,
+                                color = Color(0xFF1B0078)
+                            )
+                            AppTextRegular(
+                                text = priceText.substring(slashIndex),
+                                fontSize = 13.sp,
+                                color = Color(0xFF1B0078),
+                                modifier = Modifier.padding(bottom = 1.dp)
+                            )
+                        }
+                    } else {
                         AppTextBold(
-                            text = getTimeAgo(propertyModel.publishedAt),
-                            color = Color.White,
-                            fontSize = 10.sp
+                            text = priceText.trim(),
+                            fontSize = 18.sp,
+                            color = Color(0xFF1B0078)
+                        )
+                    }
+                    AppSpacerV(3)
+                }
+
+                // 2. Title
+                AppTextBold(
+                    text = propertyModel.title.orEmpty(),
+                    fontSize = 13.sp,
+                    color = MolumulkCharcoal,
+                    lineHeight = 20.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                AppSpacerV(4)
+
+                // 3. Location (Sharjah / City, Zone)
+                val locationText = listOfNotNull(
+                    propertyModel.location?.zone?.takeIf { it.isNotBlank() },
+                    propertyModel.location?.city?.takeIf { it.isNotBlank() }
+                ).distinct().joinToString(", ").ifEmpty {
+                    propertyModel.location?.city.orEmpty()
+                }
+
+                if (locationText.isNotBlank()) {
+                    // Pin artwork has ~32% transparent inset, so pull the row
+                    // left until the visible pin shares the price/title start edge.
+                    Row(
+                        modifier = Modifier.offset(x = (-8).dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppIcon(
+                            resId = R.drawable.new_location,
+                            tint = MolumulkMutedSlate,
+                            modifier = Modifier.size(25.dp)
+                        )
+                        AppTextRegular(
+                            text = locationText,
+                            modifier = Modifier.offset(x = (-5).dp),
+                            color = MolumulkMutedSlate,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-            }
-            AppSpacerV(8)
-
-            AppTextBold(
-                text = propertyModel.title.toString(),
-                fontSize = 15.sp,
-                color = MolumulkCharcoal,
-                modifier = Modifier.padding(horizontal = 15.dp),
-                lineHeight = 20.sp
-            )
-            AppSpacerV(4)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 15.dp)) {
-                AppIcon(resId = R.drawable.location, tint = MolumulkMutedSlate)
-                AppSpacerH(4)
-                AppTextLight(
-                    text = "${propertyModel.location?.city}, ${propertyModel.location?.zone}",
-                    color = MolumulkMutedSlate
-                )
-            }
-            AppDivider(
-                modifier = Modifier.padding(vertical = 8.dp),
-                thickness = 1.dp,
-                color = MolumulkBorderDivider
-            )
-
-            // 🔹 Bottom Section
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    AppTextLight(text = stringResource(R.string.launch_price), color = MolumulkMutedSlate)
-                    if (from == "home") {
-                        val yearlyRent = propertyModel.rentPricing?.yearly
-                        val homePriceText = if (yearlyRent != null) {
-                            "$yearlyRent ${propertyModel.currency.orEmpty()} / ${stringResource(R.string.yearly)}"
-                        } else {
-                            "${propertyModel.price} ${propertyModel.currency}"
-                        }
-                        AppTextBold(text = homePriceText.trim(), fontSize = 16.sp, color = MolumulkCharcoal)
-                    } else if (from == "new_project") {
-                        val launchPrice = propertyModel.price
-                        val priceText = if (launchPrice != null && launchPrice > 0) {
-                            "$launchPrice ${propertyModel.currency ?: "AED"}"
-                        } else {
-                            "Coming soon"
-                        }
-                        AppTextBold(text = priceText, fontSize = 16.sp, color = MolumulkCharcoal)
-                    }
-                }
                 if (from == "new_project") {
+                    AppSpacerV(8)
                     val context = LocalContext.current
                     Button(
                         onClick = {
                             val rawPhone = propertyModel.developer?.phoneNumber.orEmpty().trim()
-
                             when {
-                                // 1. Phone number is missing
                                 rawPhone.isEmpty() -> {
                                     android.widget.Toast.makeText(
                                         context,
@@ -355,13 +543,8 @@ fun HomePropertyItem(
                                         android.widget.Toast.LENGTH_LONG
                                     ).show()
                                 }
-
                                 else -> {
-                                    // Normalize: strip leading '+' for the wa.me URL
                                     val normalizedPhone = rawPhone.removePrefix("+")
-
-                                    // wa.me deep-link opens a direct chat without needing
-                                    // the number to be saved on the device
                                     val waUri = Uri.parse("https://wa.me/$normalizedPhone")
                                     val waIntent = Intent(Intent.ACTION_VIEW, waUri).apply {
                                         setPackage("com.whatsapp")
@@ -369,16 +552,12 @@ fun HomePropertyItem(
                                     val waBusinessIntent = Intent(Intent.ACTION_VIEW, waUri).apply {
                                         setPackage("com.whatsapp.w4b")
                                     }
-
                                     try {
-                                        // Try WhatsApp first
                                         context.startActivity(waIntent)
                                     } catch (e1: Exception) {
                                         try {
-                                            // Try WhatsApp Business
                                             context.startActivity(waBusinessIntent)
                                         } catch (e2: Exception) {
-                                            // WhatsApp is not installed at all
                                             android.widget.Toast.makeText(
                                                 context,
                                                 "WhatsApp is not installed on this device",
@@ -401,31 +580,110 @@ fun HomePropertyItem(
                         }
                     }
                 }
-            }
-            AppSpacerV(8)
-            if (from == "home"){
-                Row(modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
-                    BotAmenityItem(
-                        icon = R.drawable.bad,
-                        text = "${propertyModel.bedrooms} Bed",
-                        modifier = Modifier.weight(1f)
-                    )
-                    AppSpacerH(4)
-                    BotAmenityItem(
-                        icon = R.drawable.bath,
-                        text = "${propertyModel.bathrooms} Bath",
-                        modifier = Modifier.weight(1f)
-                    )
-                    AppSpacerH(4)
-                    BotAmenityItem(
-                        icon = R.drawable.sqft, text = "${propertyModel.area?.sqft} sqft",
-                        modifier = Modifier.weight(1f)
-                    )
+
+                // 4. Hairline Divider — Figma uses a lighter line than the card border
+                AppDivider(
+                    modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+                    thickness = 0.8.dp,
+                    color = Color(0xFFF0F2F5)
+                )
+
+                // 5. Amenities Row (Bed, Bath, Sqft/Area, Property Type)
+                val amenityColor = Color(0xFF1B0078)
+                val propertyColor = Color(0XFF384452)
+                val bedCount = propertyModel.bedrooms ?: 0
+                val bedText = if (bedCount == 0) "Studio" else if (bedCount == 1) "1 Bed" else "$bedCount Beds"
+                val bathCount = propertyModel.bathrooms ?: 0
+                val bathText = if (bathCount == 1) "1 Bath" else "$bathCount Baths"
+                val areaText = when {
+                    propertyModel.area?.sqm != null && propertyModel.area.sqm > 0 -> "${propertyModel.area.sqm} m²"
+                    propertyModel.area?.sqft != null && propertyModel.area.sqft > 0 -> "${propertyModel.area.sqft} sqft"
+                    else -> ""
+                }
+                val typeText = propertyModel.propertyType?.name?.ifBlank { "Apartment" } ?: "Apartment"
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start
+                ) {
+                    // Bed
+                    Row(modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(resId = R.drawable.beds_new, tint = propertyColor, modifier = Modifier.size(18.dp))
+                        AppSpacerH(2)
+                        AppTextSemiBold(fontSize = 10.sp, text = bedText, color = propertyColor)
+                    }
+
+                    // Bath
+                    Row(modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(resId = R.drawable.figmabath, tint = propertyColor, modifier = Modifier.size(18.dp))
+                        AppSpacerH(2)
+                        AppTextSemiBold(fontSize = 10.sp, text = bathText, color = propertyColor)
+                    }
+
+                    // Sqft / Area (m² or sqft)
+                    if (areaText.isNotBlank()) {
+                        Row(modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            AppIcon(resId = R.drawable.figmasquare, tint = propertyColor, modifier = Modifier.size(18.dp))
+                            AppSpacerH(2)
+                            AppTextSemiBold(fontSize = 10.sp, text = areaText, color = propertyColor)
+                        }
+                    }
+
+                    // Property type (Apartment, etc.)
+                    Row(
+                        modifier = Modifier.weight(1.4f),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(resId = R.drawable.figmaapartment_new, tint = propertyColor, modifier = Modifier.size(18.dp))
+                        AppSpacerH(2)
+                        AppTextSemiBold(fontSize = 10.sp, text = typeText, color = propertyColor)
+                    }
+
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ListingCornerBadge(
+    label: String,
+    background: Color,
+    contentColor: Color,
+    icon: ImageVector
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .height(25.dp)
+            .shadow(
+                elevation = 2.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.12f),
+                spotColor = Color.Black.copy(alpha = 0.12f)
+            )
+            .clip(shape)
+            .background(background)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        AppImage(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(11.dp)
+        )
+        AppTextBold(
+            text = label,
+            color = contentColor,
+            fontSize = 11.sp,
+            lineHeight = 11.sp
+        )
     }
 }
 
@@ -543,9 +801,11 @@ fun CompanyPropertyItem(
             AppTextMedium(text = property.title.toString(), modifier = Modifier.padding(horizontal = 15.dp))
             AppSpacerV(4)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 15.dp)) {
-                AppIcon(resId = R.drawable.location)
-                AppSpacerH(4)
-                AppTextLight(text = "${property.location?.fullAddress}")
+                AppIcon(resId = R.drawable.new_location)
+                AppTextLight(
+                    text = "${property.location?.fullAddress}",
+                    modifier = Modifier.offset(x = (-5).dp)
+                )
             }
             AppDivider(modifier = Modifier.padding(vertical = 16.dp),
                 thickness = 1.dp, color = colorResource(R.color.screen_bg_color))
@@ -709,7 +969,6 @@ fun CompanyPropertyItem(
                 modifier = Modifier.padding(horizontal = 15.dp)
             ) {
                 AppIcon(resId = R.drawable.location)
-                AppSpacerH(4)
                 AppTextLight(text = property.location?.fullAddress.orEmpty())
             }
             AppDivider(
@@ -867,3 +1126,78 @@ fun formatIsoDate(isoDate: String?): String {
         ""
     }
 }
+
+
+
+@Composable
+fun PropertySortDropdown(
+    selectedSort: String,
+    options: List<String> = emptyList(),
+    onSortSelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        Row(
+            modifier = Modifier
+                .height(22.dp)
+                .clickable { expanded = true }
+                .padding(horizontal = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = selectedSort,
+                fontSize = 12.sp,
+                color = Color(0xFF1B0078),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+
+            Spacer(modifier = Modifier.width(3.dp))
+
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = "Select sort option",
+                tint = Color(0xFF1B0078),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(Color.White)
+        ) {
+            val sortItems = if (options.isNotEmpty()) {
+                options
+            } else {
+                listOf(
+                    "Featured",
+                    "Newest",
+                    "Price(high)",
+                    "Price(low)",
+                    "Beds(least)",
+                    "Beds(most)"
+                )
+            }
+            sortItems.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = option,
+                            fontSize = 14.sp,
+                            color = MolumulkCharcoal,
+                            fontWeight = if (option.equals(selectedSort, ignoreCase = true)) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    onClick = {
+                        onSortSelected(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+

@@ -47,6 +47,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -148,10 +151,13 @@ import com.app.propertyfinder.utils.PrefUtils
 import com.app.propertyfinder.utils.rememberSnackbarManager
 import com.app.propertyfinder.helper.DEFAULT_PRICE_RANGE
 import com.app.propertyfinder.ui.components.AppTextSemiBold
+import com.app.propertyfinder.ui.components.PropertySortDropdown
 
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import java.text.NumberFormat
+import java.util.Locale
 
 data class Property(
     val id: String,
@@ -169,7 +175,6 @@ data class Property(
     val agencyLogo: String = "DAMAC"
 )
 
-//@Preview
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -438,23 +443,68 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
             AppLoadingDialog()
         }
     }
+    val onCategoryOptionSelected: (String) -> Unit = { option ->
+        when (option) {
+            "For Rent", "Rent" -> {
+                val rentType = listingTypes.firstOrNull {
+                    it.name?.contains("rent", ignoreCase = true) == true &&
+                    !it.name.contains("commercial", ignoreCase = true)
+                } ?: listingTypes.firstOrNull { it.name?.contains("rent", ignoreCase = true) == true }
+                rentType?.let {
+                    viewModel.resetFilterState(defaultListingTypeId = it._id)
+                    viewModel.updateFilterState(selectedPriceRange = defaultPriceRange)
+                }
+            }
+            "Buy", "For Sale" -> {
+                val buyType = listingTypes.firstOrNull {
+                    it.name?.contains("buy", ignoreCase = true) == true &&
+                    !it.name.contains("commercial", ignoreCase = true)
+                } ?: listingTypes.firstOrNull { it.name?.contains("buy", ignoreCase = true) == true }
+                buyType?.let {
+                    viewModel.resetFilterState(defaultListingTypeId = it._id)
+                    viewModel.updateFilterState(selectedPriceRange = defaultPriceRange)
+                }
+            }
+            "New Project", "New Projects" -> {
+                val newProjType = listingTypes.firstOrNull {
+                    it.name?.contains("new project", ignoreCase = true) == true
+                }
+                newProjType?.let {
+                    viewModel.resetFilterState(defaultListingTypeId = it._id)
+                    viewModel.updateFilterState(selectedPriceRange = defaultPriceRange)
+                }
+            }
+            "Apartment" -> {
+                val aptType = propertyTypes.firstOrNull {
+                    it.name?.equals("apartment", ignoreCase = true) == true
+                }
+                aptType?.let {
+                    viewModel.updateFilterState(selectedPropertyTypeId = it._id)
+                }
+            }
+            "Featured" -> {
+                viewModel.updateFilterState(sortBy = "featured")
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
         topBar = {
             if (isHomeMainView) {
                 TopAppBar(
                     title = {
-                        AppTextBold(text = "Explore", fontSize = 26.sp, color = MolumulkCharcoal)
+                        AppTextBold(text = "Explore", fontSize = 24.sp, color = MolumulkCharcoal)
                     },
                     actions = {
                         IconButton(onClick = { navController.navigate(Route.Notifications.route) }) {
                             AppImage(
                                 if (hasUnreadNotifications) R.drawable.notification_icon else R.drawable.notifictionsetting,
                                 tint = MolumulkCharcoal,
-                                modifier = Modifier.size(23.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        AppSpacerH(width = 8)
+                        AppSpacerH(width = 4)
                         Box(
                             modifier = Modifier
                                 .padding(end = 16.dp)
@@ -464,8 +514,8 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                AppTextSemiBold(fontSize = 12.sp, text = "EN", color = MolumulkCharcoal)
-                                AppSpacerH(width = 4)
+                                AppTextSemiBold(fontSize = 11.sp, text = "EN", color = MolumulkCharcoal)
+                                AppSpacerH(width = 3)
                                 AppImage(
                                     imageVector = Icons.Default.KeyboardArrowDown,
                                     contentDescription = null,
@@ -496,48 +546,37 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
         )) {
             if (isHomeMainView) {
                 Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
-                    HomeScreenSearchBar(
+                    HomeScreenHeaderSection(
                         searchText = filterState.locationQuery,
                         onSearchTextChange = { viewModel.updateFilterState(locationQuery = it) },
+                        filterChips = filterChips,
+                        categoryChipText = categoryChipText,
+                        propertyTypeChipText = propertyTypeChipText,
+                        priceChipText = priceChipText,
+                        bedsBathsChipText = bedsBathsChipText,
+                        amenitiesChipText = amenitiesChipText,
+                        selectedListingTypeId = selectedListingTypeId,
+                        selectedPropertyTypeId = selectedPropertyTypeId,
+                        selectedPriceRange = selectedPriceRange,
+                        defaultPriceRange = defaultPriceRange,
+                        selectedBeds = selectedBeds,
+                        selectedBaths = selectedBaths,
+                        selectedAmenityIds = selectedAmenityIds,
                         selectedFilterCount = selectedFilterCount,
-                        onFilterClick = { navController.navigate(Route.Filter.route) }
-                    )
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(filterChips) { chip ->
-                            val chipText = when (chip) {
-                                "Category" -> categoryChipText
-                                "Property type" -> propertyTypeChipText
-                                "Price" -> priceChipText
-                                "Beds & Baths" -> bedsBathsChipText
-                                "Amenities" -> amenitiesChipText
-                                else -> chip
+                        listingTypes = listingTypes,
+                        propertyTypes = propertyTypes,
+                        onFilterClick = { navController.navigate(Route.Filter.route) },
+                        onCategoryOptionSelected = onCategoryOptionSelected,
+                        onChipClick = { chip ->
+                            when (chip) {
+                                "Category" -> showCategoryBottomSheet = true
+                                "Property type" -> showPropertyTypeBottomSheet = true
+                                "Price" -> showPriceBottomSheet = true
+                                "Beds & Baths" -> showBedsAndBathsBottomSheet = true
+                                "Amenities" -> showAmenitiesBottomSheet = true
                             }
-
-                            val isSelected = when (chip) {
-                                "Category" -> selectedListingTypeId != null
-                                "Property type" -> selectedPropertyTypeId != null
-                                "Price" -> selectedPriceRange != defaultPriceRange
-                                "Beds & Baths" -> selectedBeds != null || selectedBaths != null
-                                "Amenities" -> selectedAmenityIds.isNotEmpty()
-                                else -> false
-                            }
-
-                            HomeScreenFilterChip(
-                                text = chipText,
-                                isSelected = isSelected,
-                                onClick = {
-                                    when (chip) {
-                                        "Category" -> showCategoryBottomSheet = true
-                                        "Property type" -> showPropertyTypeBottomSheet = true
-                                        "Price" -> showPriceBottomSheet = true
-                                        "Beds & Baths" -> showBedsAndBathsBottomSheet = true
-                                        "Amenities" -> showAmenitiesBottomSheet = true
-                                    }
-                                }
-                            )
                         }
-                    }
+                    )
                     PullToRefreshBox(
                         state = pullRefreshState,
                         isRefreshing = isRefreshing,
@@ -565,7 +604,7 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 12.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
+                                    .padding(top = 4.dp, bottom = 3.dp, start = 16.dp, end = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val totalCount = if (propertyPaginationState.totalCount > 0) {
@@ -576,12 +615,27 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                                 val isNewProjects = selectedListingType?.name.equals("New Projects", ignoreCase = true)
                                 val unit = if (isNewProjects) "projects" else "properties"
 
-                                AppTextBold(
+                                //newly added to new design
+                                val formattedCount = NumberFormat
+                                    .getIntegerInstance(Locale.US)
+                                    .format(totalCount)
+
+                                AppTextRegular(
+                                    text = "$formattedCount $unit found",
+                                    fontSize = 12.sp,
+                                    color = MolumulkMutedSlate
+                                )
+
+                                // Keep the legacy red-highlighted count implementation,
+                                // but hide it so the count is displayed only once. this showlegacy added newly, if i give true means previosu flow will work
+                                val showLegacyHighlightedCount = false
+
+                                /*AppTextBold(
                                     text = "$totalCount $unit",
                                     fontSize = 17.sp,
                                     color = MolumulkCharcoal
-                                )
-                                if (!isNewProjects) {
+                                )*/
+                                if (showLegacyHighlightedCount && !isNewProjects) {
                                     AppSpacerH(width = 10)
                                     Box(
                                         modifier = Modifier
@@ -597,6 +651,25 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                                         )
                                     }
                                 }
+
+                                // Figma: Sort is aligned to the right of the result count.
+                                Box(modifier = Modifier.weight(1f))
+                                val sortOptionsList = sortByOptions.mapNotNull { it.name }.filter { it.isNotBlank() }
+                                val currentSortText = sortByOptions.firstOrNull { it.value == filterState.sortBy }?.name ?: "Sort"
+                                PropertySortDropdown(
+                                    selectedSort = currentSortText,
+                                    options = sortOptionsList,
+                                    onSortSelected = { selectedOptionName ->
+                                        val selectedOptionValue = sortByOptions.firstOrNull { it.name == selectedOptionName }?.value
+                                        if (selectedOptionValue != null) {
+                                            viewModel.updateFilterState(
+                                                sortBy = selectedOptionValue,
+                                                postedDate = selectedOptionName
+                                            )
+                                        }
+                                    }
+                                )
+
                             }
                         }
 
@@ -732,49 +805,38 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                         }
                     )
 
-                    Column(modifier = Modifier.fillMaxWidth().padding(paddingValues).align(Alignment.TopCenter).background(Color.Transparent)) {
-                        HomeScreenSearchBar(
+                    Column(modifier = Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter).background(Color.White)) {
+                        HomeScreenHeaderSection(
                             searchText = filterState.locationQuery,
                             onSearchTextChange = { viewModel.updateFilterState(locationQuery = it) },
+                            filterChips = filterChips,
+                            categoryChipText = categoryChipText,
+                            propertyTypeChipText = propertyTypeChipText,
+                            priceChipText = priceChipText,
+                            bedsBathsChipText = bedsBathsChipText,
+                            amenitiesChipText = amenitiesChipText,
+                            selectedListingTypeId = selectedListingTypeId,
+                            selectedPropertyTypeId = selectedPropertyTypeId,
+                            selectedPriceRange = selectedPriceRange,
+                            defaultPriceRange = defaultPriceRange,
+                            selectedBeds = selectedBeds,
+                            selectedBaths = selectedBaths,
+                            selectedAmenityIds = selectedAmenityIds,
                             selectedFilterCount = selectedFilterCount,
-                            onFilterClick = { navController.navigate(Route.Filter.route) }
-                        )
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(filterChips) { chip ->
-                                val chipText = when (chip) {
-                                    "Category" -> categoryChipText
-                                    "Property type" -> propertyTypeChipText
-                                    "Price" -> priceChipText
-                                    "Beds & Baths" -> bedsBathsChipText
-                                    "Amenities" -> amenitiesChipText
-                                    else -> chip
+                            listingTypes = listingTypes,
+                            propertyTypes = propertyTypes,
+                            onFilterClick = { navController.navigate(Route.Filter.route) },
+                            onCategoryOptionSelected = onCategoryOptionSelected,
+                            onChipClick = { chip ->
+                                when (chip) {
+                                    "Category" -> showCategoryBottomSheet = true
+                                    "Property type" -> showPropertyTypeBottomSheet = true
+                                    "Price" -> showPriceBottomSheet = true
+                                    "Beds & Baths" -> showBedsAndBathsBottomSheet = true
+                                    "Amenities" -> showAmenitiesBottomSheet = true
                                 }
-
-                                val isSelected = when (chip) {
-                                    "Category" -> selectedListingTypeId != null
-                                    "Property type" -> selectedPropertyTypeId != null
-                                    "Price" -> selectedPriceRange != defaultPriceRange
-                                    "Beds & Baths" -> selectedBeds != null || selectedBaths != null
-                                    "Amenities" -> selectedAmenityIds.isNotEmpty()
-                                    else -> false
-                                }
-
-                                HomeScreenFilterChip(
-                                    text = chipText,
-                                    isSelected = isSelected,
-                                    onClick = {
-                                        when (chip) {
-                                            "Category" -> showCategoryBottomSheet = true
-                                            "Property type" -> showPropertyTypeBottomSheet = true
-                                            "Price" -> showPriceBottomSheet = true
-                                            "Beds & Baths" -> showBedsAndBathsBottomSheet = true
-                                            "Amenities" -> showAmenitiesBottomSheet = true
-                                        }
-                                    }
-                                )
                             }
-                        }
+                        )
                         if (propertyPaginationState.items.isEmpty() && !propertyPaginationState.isFirstPageLoading) {
                             val isNewProjectsCategory = selectedCategory.equals("New Projects", ignoreCase = true)
                             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -1135,27 +1197,27 @@ fun HomeScreenSearchBar(
     onFilterClick: () -> Unit = {}
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MolumulkBorderDivider),
-        color = Color.White,
-        shadowElevation = 2.dp
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 6.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = Color(0xFFF3F4F6),
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(MolumulkDimens.SearchFieldHeight)
-                .padding(start = 14.dp, end = 6.dp)
-                .background(Color.White),
+                .height(44.dp)
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AppImage(
                 R.drawable.search,
-                modifier = Modifier.size(20.dp),
-                tint = MolumulkPrimaryCoralRed
+                modifier = Modifier.size(18.dp),
+                tint = MolumulkMutedSlate
             )
 
-            AppSpacerH(width = 8)
+            AppSpacerH(width = 10)
 
             BasicTextField(
                 value = searchText,
@@ -1167,44 +1229,274 @@ fun HomeScreenSearchBar(
                     color = MolumulkCharcoal,
                     textAlign = TextAlign.Start
                 ),
-                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
                 decorationBox = { innerTextField ->
                     Box(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         if (searchText.isEmpty()) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth()) {
-                                AppTextRegular(
-                                    text = "Search city, area or building",
-                                    color = MolumulkMutedSlate,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    textAlign = TextAlign.Start
-                                )
-                            }
+                            AppTextRegular(
+                                text = "Search city, area or building",
+                                color = MolumulkMutedSlate,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                textAlign = TextAlign.Start
+                            )
                         }
-
                         innerTextField()
                     }
                 }
             )
+        }
+    }
+}
 
+@Composable
+fun HomeScreenFilterChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    val backgroundColor = if (isSelected) MolumulkLightCoralTint else Color.White
+    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
+    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
+
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                color = backgroundColor,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .border(
+                width = 1.dp,
+                color = borderColor,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable(onClick = onClick)
+            .height(36.dp)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppTextSemiBold(
+                text = text,
+                color = textColor,
+                fontSize = 13.sp
+            )
+            AppSpacerH(6)
+            AppImage(
+                resId = R.drawable.arrow_down,
+                modifier = Modifier
+                    .size(9.dp)
+                    .padding(top = 1.dp),
+                tint = textColor
+            )
+        }
+    }
+}
+
+@Composable
+fun CategoryDropdownChip(
+    text: String,
+    isSelected: Boolean,
+    listingTypes: List<ListingType>,
+    propertyTypes: List<PropertyType>,
+    onOptionSelected: (String) -> Unit,
+    onMoreClick: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    val backgroundColor = if (isSelected) MolumulkLightCoralTint else Color.White
+    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
+    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
+
+    val dropdownOptions = listOf("Apartment", "For Rent", "Featured", "New Project")
+
+    Box {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(color = backgroundColor, shape = RoundedCornerShape(8.dp))
+                .border(width = 1.dp, color = borderColor, shape = RoundedCornerShape(8.dp))
+                .clickable { expanded = true }
+                .height(36.dp)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppTextSemiBold(
+                    text = text,
+                    color = textColor,
+                    fontSize = 13.sp
+                )
+                AppSpacerH(6)
+                AppImage(
+                    resId = R.drawable.arrow_down,
+                    modifier = Modifier
+                        .size(9.dp)
+                        .padding(top = 1.dp),
+                    tint = textColor
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier
+                .background(Color.White)
+                .border(1.dp, MolumulkBorderDivider, RoundedCornerShape(12.dp)),
+            shape = RoundedCornerShape(12.dp),
+            containerColor = Color.White,
+            shadowElevation = 6.dp
+        ) {
+            dropdownOptions.forEach { option ->
+                val isOptionActive = when (option) {
+                    "For Rent" -> text.contains("Rent", ignoreCase = true)
+                    "New Project" -> text.contains("Project", ignoreCase = true)
+                    "Apartment" -> text.contains("Apartment", ignoreCase = true)
+                    "Featured" -> text.contains("Featured", ignoreCase = true)
+                    else -> false
+                }
+                DropdownMenuItem(
+                    text = {
+                        AppTextSemiBold(
+                            text = option,
+                            color = if (isOptionActive) MolumulkPrimaryCoralRed else MolumulkCharcoal,
+                            fontSize = 14.sp
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onOptionSelected(option)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (isOptionActive) MolumulkLightCoralTint.copy(alpha = 0.5f) else Color.Transparent)
+                )
+            }
+            HorizontalDivider(color = MolumulkBorderDivider, thickness = 0.8.dp)
+            DropdownMenuItem(
+                text = {
+                    AppTextRegular(
+                        text = "More options...",
+                        color = MolumulkMutedSlate,
+                        fontSize = 13.sp
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onMoreClick()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+fun HomeScreenHeaderSection(
+    searchText: String,
+    onSearchTextChange: (String) -> Unit,
+    filterChips: List<String>,
+    categoryChipText: String,
+    propertyTypeChipText: String,
+    priceChipText: String,
+    bedsBathsChipText: String,
+    amenitiesChipText: String,
+    selectedListingTypeId: String?,
+    selectedPropertyTypeId: String?,
+    selectedPriceRange: ClosedFloatingPointRange<Float>,
+    defaultPriceRange: ClosedFloatingPointRange<Float>,
+    selectedBeds: String?,
+    selectedBaths: String?,
+    selectedAmenityIds: Set<String>,
+    selectedFilterCount: Int,
+    listingTypes: List<ListingType>,
+    propertyTypes: List<PropertyType>,
+    onFilterClick: () -> Unit,
+    onCategoryOptionSelected: (String) -> Unit,
+    onChipClick: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+    ) {
+        HomeScreenSearchBar(
+            searchText = searchText,
+            onSearchTextChange = onSearchTextChange
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(filterChips) { chip ->
+                    val chipText = when (chip) {
+                        "Category" -> categoryChipText
+                        "Property type" -> propertyTypeChipText
+                        "Price" -> priceChipText
+                        "Beds & Baths" -> bedsBathsChipText
+                        "Amenities" -> amenitiesChipText
+                        else -> chip
+                    }
+
+                    val isSelected = when (chip) {
+                        "Category" -> selectedListingTypeId != null
+                        "Property type" -> selectedPropertyTypeId != null
+                        "Price" -> selectedPriceRange != defaultPriceRange
+                        "Beds & Baths" -> selectedBeds != null || selectedBaths != null
+                        "Amenities" -> selectedAmenityIds.isNotEmpty()
+                        else -> false
+                    }
+
+                    if (chip == "Category") {
+                        CategoryDropdownChip(
+                            text = chipText,
+                            isSelected = isSelected,
+                            listingTypes = listingTypes,
+                            propertyTypes = propertyTypes,
+                            onOptionSelected = onCategoryOptionSelected,
+                            onMoreClick = { onChipClick("Category") }
+                        )
+                    } else {
+                        HomeScreenFilterChip(
+                            text = chipText,
+                            isSelected = isSelected,
+                            onClick = { onChipClick(chip) }
+                        )
+                    }
+                }
+            }
+
+            AppSpacerH(8)
+
+            // Filter button on the right
             Box(
                 modifier = Modifier.wrapContentSize(),
                 contentAlignment = Alignment.TopEnd
-            )
-            {
+            ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFF5F5F5))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFE5E7EB), CircleShape)
                         .clickable(onClick = onFilterClick),
                     contentAlignment = Alignment.Center
                 ) {
-                    AppImage(R.drawable.menu_filter, modifier = Modifier.size(40.dp))
+                    AppImage(
+                        resId = R.drawable.figmafilter,
+                        modifier = Modifier.size(16.dp),
+                        tint = MolumulkCharcoal
+                    )
                 }
 
                 if (selectedFilterCount > 0) {
@@ -1232,44 +1524,6 @@ fun HomeScreenSearchBar(
                     }
                 }
             }
-        }
-    }
-}
-@Composable
-fun HomeScreenFilterChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
-    val backgroundColor = if (isSelected) MolumulkLightCoralTint else Color.Transparent
-    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
-    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
-
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(MolumulkDimens.InputCornerRadius))
-            .background(
-                color = backgroundColor,
-                shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius)
-            )
-            .border(
-                width = 1.dp,
-                color = borderColor,
-                shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius)
-            )
-            .clickable(onClick = onClick)
-            .height(34.dp)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row (verticalAlignment = Alignment.CenterVertically){
-            AppTextSemiBold(
-                text = text,
-                color = textColor,
-                fontSize = 12.sp
-            )
-            AppSpacerH(4)
-            AppImage(
-                resId = R.drawable.arrow_down,
-                modifier = Modifier.size(8.dp).padding(top = 1.dp),
-                tint = textColor
-            )
         }
     }
 }
@@ -1439,6 +1693,15 @@ fun HomeScreenFloatingButtons(screen : String,
             }
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun HomeScreenSearchBarPreview() {
+    HomeScreenSearchBar(
+        searchText = "",
+        onSearchTextChange = {}
+    )
 }
 
 @Composable

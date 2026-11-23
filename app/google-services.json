@@ -12,7 +12,32 @@
           "package_name": "com.app.propertyfinder"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "878591549071-12la88iero35u3q2ppo9787sgb686r3r.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.app.propertyfinder",
+            "certificate_hash": "776f11453d4dc0cf048c2c6f5e60f87b23cfaf26"
+          }
+        },
+        {
+          "client_id": "878591549071-bijao9tvg9d5nbcl1c9bmabjh3sj2h1h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.app.propertyfinder",
+            "certificate_hash": "fc58a72ab04ceb238b9307f87a7a1a7313cdbda8"
+          }
+        },
+        {
+          "client_id": "878591549071-ik8i9oihd0fsih2ab56th3t6n7t97q9k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.app.propertyfinder",
+            "certificate_hash": "efe5eccb137198f7ee8b7a0eb2ec33f9baa0604f"
+          }
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCTRKhzNgQBYwrv-RsZb1c1cnW41qFxieo"
@@ -20,7 +45,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "878591549071-o7m69r369fm2hkn2fdo7usuf7ievkee7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "878591549071-domr68koe98hvfq5ujj78i193js9n662.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.app.propertyfinder"
+              }
+            }
+          ]
         }
       }
     }

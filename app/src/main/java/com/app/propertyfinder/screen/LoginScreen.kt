@@ -99,6 +99,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.app.propertyfinder.ui.components.AppLoadingDialog
 import com.app.propertyfinder.ui.components.AppTextRegular
+import com.app.propertyfinder.ui.theme.FormLabelBlue
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
@@ -337,11 +338,16 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
 
                         AppSpacerV(24)
                     }
-                    AppTextBold(
+                    /*AppTextBold(
                         fontSize = 14.sp,
                         text = stringResource(R.string.email_address),
                         color = MolumulkCharcoal
-                    )
+                    )*/
+                        AppTextBold(
+                            text = stringResource(R.string.email_address),
+                            fontSize = 14.sp,
+                            color = FormLabelBlue
+                        )
                     Spacer(modifier = Modifier.height(8.dp))
                     AppEditText(
                         hint = stringResource(R.string.enter_email_address),
@@ -361,7 +367,7 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
                         AppTextBold(
                             fontSize = 14.sp,
                             text = stringResource(R.string.password),
-                            color = MolumulkCharcoal
+                            color = FormLabelBlue
                         )
                         AppSpacerV(8)
                         AppEditText(

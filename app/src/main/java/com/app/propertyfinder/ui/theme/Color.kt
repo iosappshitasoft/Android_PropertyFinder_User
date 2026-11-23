@@ -67,3 +67,5 @@ val MolumulkInfoBlue = Color(0xFF2563EB)
 
 /** WhatsApp Green: Strict only for WhatsApp contact button actions */
 val MolumulkWhatsAppGreen = Color(0xFF25D366)
+
+val FormLabelBlue = Color(0xFF180850)
