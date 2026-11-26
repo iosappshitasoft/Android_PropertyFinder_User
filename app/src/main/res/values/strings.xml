@@ -70,6 +70,7 @@
     <string name="price">Price</string>
     <string name="show_properties">Show properties</string>
     <string name="clear">Clear</string>
+    <string name="apply">Apply</string>
     <string name="create">Create</string>
     <string name="view_commercial_properties_rent">View commercial properties for rent only</string>
     <string name="view_commercial_properties_sale">View commercial properties for sale only</string>
@@ -130,6 +131,17 @@
     <string name="logout">Logout</string>
     <string name="search">Search</string>
     <string name="saved">Saved</string>
+    <string name="home">Home</string>
+    <string name="sell">Sell</string>
+    <string name="new_projects">New Projects</string>
+    <string name="browse_by_property_type">Browse by property type</string>
+    <string name="popular_areas">Popular areas</string>
+    <string name="search_city_area_property">Search by city, area or property...</string>
+    <string name="apartments">Apartments</string>
+    <string name="houses">Houses</string>
+    <string name="land">Land</string>
+    <string name="commercial">Commercial</string>
+    <string name="short_term">Short-term</string>
 
     <!-- Edit Profile Strings -->
     <string name="personal_info">Personal Info</string>

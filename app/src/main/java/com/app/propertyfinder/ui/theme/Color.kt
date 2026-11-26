@@ -69,3 +69,5 @@ val MolumulkInfoBlue = Color(0xFF2563EB)
 val MolumulkWhatsAppGreen = Color(0xFF25D366)
 
 val FormLabelBlue = Color(0xFF180850)
+
+val repostText = Color(0xFF021649)

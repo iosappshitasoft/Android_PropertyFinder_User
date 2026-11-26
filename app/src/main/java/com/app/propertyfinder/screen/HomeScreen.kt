@@ -47,9 +47,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -443,51 +440,6 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
             AppLoadingDialog()
         }
     }
-    val onCategoryOptionSelected: (String) -> Unit = { option ->
-        when (option) {
-            "For Rent", "Rent" -> {
-                val rentType = listingTypes.firstOrNull {
-                    it.name?.contains("rent", ignoreCase = true) == true &&
-                    !it.name.contains("commercial", ignoreCase = true)
-                } ?: listingTypes.firstOrNull { it.name?.contains("rent", ignoreCase = true) == true }
-                rentType?.let {
-                    viewModel.resetFilterState(defaultListingTypeId = it._id)
-                    viewModel.updateFilterState(selectedPriceRange = defaultPriceRange)
-                }
-            }
-            "Buy", "For Sale" -> {
-                val buyType = listingTypes.firstOrNull {
-                    it.name?.contains("buy", ignoreCase = true) == true &&
-                    !it.name.contains("commercial", ignoreCase = true)
-                } ?: listingTypes.firstOrNull { it.name?.contains("buy", ignoreCase = true) == true }
-                buyType?.let {
-                    viewModel.resetFilterState(defaultListingTypeId = it._id)
-                    viewModel.updateFilterState(selectedPriceRange = defaultPriceRange)
-                }
-            }
-            "New Project", "New Projects" -> {
-                val newProjType = listingTypes.firstOrNull {
-                    it.name?.contains("new project", ignoreCase = true) == true
-                }
-                newProjType?.let {
-                    viewModel.resetFilterState(defaultListingTypeId = it._id)
-                    viewModel.updateFilterState(selectedPriceRange = defaultPriceRange)
-                }
-            }
-            "Apartment" -> {
-                val aptType = propertyTypes.firstOrNull {
-                    it.name?.equals("apartment", ignoreCase = true) == true
-                }
-                aptType?.let {
-                    viewModel.updateFilterState(selectedPropertyTypeId = it._id)
-                }
-            }
-            "Featured" -> {
-                viewModel.updateFilterState(sortBy = "featured")
-            }
-        }
-    }
-
     Scaffold(
         modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
         topBar = {
@@ -531,7 +483,7 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
             }
         },
         bottomBar = {
-            BottomNavigationBar(navController)
+            BottomNavigationBar(navController, selectedTab = MainBottomTab.Search)
         },
         snackbarHost = {
             snackbarManager.CustomSnackbarHost(modifier = Modifier.padding(bottom = 70.dp))
@@ -563,10 +515,7 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                         selectedBaths = selectedBaths,
                         selectedAmenityIds = selectedAmenityIds,
                         selectedFilterCount = selectedFilterCount,
-                        listingTypes = listingTypes,
-                        propertyTypes = propertyTypes,
                         onFilterClick = { navController.navigate(Route.Filter.route) },
-                        onCategoryOptionSelected = onCategoryOptionSelected,
                         onChipClick = { chip ->
                             when (chip) {
                                 "Category" -> showCategoryBottomSheet = true
@@ -823,10 +772,7 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                             selectedBaths = selectedBaths,
                             selectedAmenityIds = selectedAmenityIds,
                             selectedFilterCount = selectedFilterCount,
-                            listingTypes = listingTypes,
-                            propertyTypes = propertyTypes,
                             onFilterClick = { navController.navigate(Route.Filter.route) },
-                            onCategoryOptionSelected = onCategoryOptionSelected,
                             onChipClick = { chip ->
                                 when (chip) {
                                     "Category" -> showCategoryBottomSheet = true
@@ -1296,104 +1242,6 @@ fun HomeScreenFilterChip(text: String, isSelected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-fun CategoryDropdownChip(
-    text: String,
-    isSelected: Boolean,
-    listingTypes: List<ListingType>,
-    propertyTypes: List<PropertyType>,
-    onOptionSelected: (String) -> Unit,
-    onMoreClick: () -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    val backgroundColor = if (isSelected) MolumulkLightCoralTint else Color.White
-    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
-    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
-
-    val dropdownOptions = listOf("Apartment", "For Rent", "Featured", "New Project")
-
-    Box {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(color = backgroundColor, shape = RoundedCornerShape(8.dp))
-                .border(width = 1.dp, color = borderColor, shape = RoundedCornerShape(8.dp))
-                .clickable { expanded = true }
-                .height(36.dp)
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppTextSemiBold(
-                    text = text,
-                    color = textColor,
-                    fontSize = 13.sp
-                )
-                AppSpacerH(6)
-                AppImage(
-                    resId = R.drawable.arrow_down,
-                    modifier = Modifier
-                        .size(9.dp)
-                        .padding(top = 1.dp),
-                    tint = textColor
-                )
-            }
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier
-                .background(Color.White)
-                .border(1.dp, MolumulkBorderDivider, RoundedCornerShape(12.dp)),
-            shape = RoundedCornerShape(12.dp),
-            containerColor = Color.White,
-            shadowElevation = 6.dp
-        ) {
-            dropdownOptions.forEach { option ->
-                val isOptionActive = when (option) {
-                    "For Rent" -> text.contains("Rent", ignoreCase = true)
-                    "New Project" -> text.contains("Project", ignoreCase = true)
-                    "Apartment" -> text.contains("Apartment", ignoreCase = true)
-                    "Featured" -> text.contains("Featured", ignoreCase = true)
-                    else -> false
-                }
-                DropdownMenuItem(
-                    text = {
-                        AppTextSemiBold(
-                            text = option,
-                            color = if (isOptionActive) MolumulkPrimaryCoralRed else MolumulkCharcoal,
-                            fontSize = 14.sp
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        onOptionSelected(option)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(if (isOptionActive) MolumulkLightCoralTint.copy(alpha = 0.5f) else Color.Transparent)
-                )
-            }
-            HorizontalDivider(color = MolumulkBorderDivider, thickness = 0.8.dp)
-            DropdownMenuItem(
-                text = {
-                    AppTextRegular(
-                        text = "More options...",
-                        color = MolumulkMutedSlate,
-                        fontSize = 13.sp
-                    )
-                },
-                onClick = {
-                    expanded = false
-                    onMoreClick()
-                }
-            )
-        }
-    }
-}
-
-@Composable
 fun HomeScreenHeaderSection(
     searchText: String,
     onSearchTextChange: (String) -> Unit,
@@ -1411,10 +1259,7 @@ fun HomeScreenHeaderSection(
     selectedBaths: String?,
     selectedAmenityIds: Set<String>,
     selectedFilterCount: Int,
-    listingTypes: List<ListingType>,
-    propertyTypes: List<PropertyType>,
     onFilterClick: () -> Unit,
-    onCategoryOptionSelected: (String) -> Unit,
     onChipClick: (String) -> Unit
 ) {
     Column(
@@ -1457,22 +1302,11 @@ fun HomeScreenHeaderSection(
                         else -> false
                     }
 
-                    if (chip == "Category") {
-                        CategoryDropdownChip(
-                            text = chipText,
-                            isSelected = isSelected,
-                            listingTypes = listingTypes,
-                            propertyTypes = propertyTypes,
-                            onOptionSelected = onCategoryOptionSelected,
-                            onMoreClick = { onChipClick("Category") }
-                        )
-                    } else {
-                        HomeScreenFilterChip(
-                            text = chipText,
-                            isSelected = isSelected,
-                            onClick = { onChipClick(chip) }
-                        )
-                    }
+                    HomeScreenFilterChip(
+                        text = chipText,
+                        isSelected = isSelected,
+                        onClick = { onChipClick(chip) }
+                    )
                 }
             }
 
@@ -1528,9 +1362,36 @@ fun HomeScreenHeaderSection(
     }
 }
 
+enum class MainBottomTab { Home, Search, Saved, Account }
+
+private fun NavHostController.navigateMainTab(route: String) {
+    if (currentBackStackEntry?.destination?.route == route) return
+
+    // Home is already under Search. Navigating to it with launchSingleTop and
+    // popUpTo(the same route) is ignored, so the search results stay on screen.
+    if (route == Route.HomeLanding.route) {
+        val returnedHome = popBackStack(Route.HomeLanding.route, inclusive = false)
+        if (!returnedHome) {
+            navigate(Route.HomeLanding.route) {
+                popUpTo(graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    navigate(route) {
+        popUpTo(Route.HomeLanding.route) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
 @Composable
-fun BottomNavigationBar(navController: NavHostController) {
-    // NEW: Clean white native bottom bar with top hairline divider and standard 64dp height
+fun BottomNavigationBar(
+    navController: NavHostController,
+    selectedTab: MainBottomTab = MainBottomTab.Search
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1552,46 +1413,49 @@ fun BottomNavigationBar(navController: NavHostController) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Search Item (Selected)
             BottomNavItem(
                 modifier = Modifier.weight(1f),
-                iconRes = R.drawable.search,
+                iconRes = R.drawable.ic_nav_home,
+                label = stringResource(R.string.home),
+                isSelected = selectedTab == MainBottomTab.Home,
+                onClick = { navController.navigateMainTab(Route.HomeLanding.route) }
+            )
+
+            BottomNavItem(
+                modifier = Modifier.weight(1f),
+                iconRes = R.drawable.ic_nav_search,
                 label = stringResource(R.string.search),
-                isSelected = true,
+                isSelected = selectedTab == MainBottomTab.Search,
                 onClick = {
-                    navController.navigate(Route.Home.route) {
-                        launchSingleTop = true
+                    if (selectedTab != MainBottomTab.Search) {
+                        navController.navigateMainTab(Route.Home.route)
                     }
                 }
             )
 
             val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
             if (loginType == Constants.LOGIN_USER) {
-                // Saved Item (Unselected)
                 BottomNavItem(
                     modifier = Modifier.weight(1f),
-                    iconRes = R.drawable.heart,
+                    iconRes = R.drawable.ic_nav_saved,
                     label = stringResource(R.string.saved),
-                    isSelected = false,
+                    isSelected = selectedTab == MainBottomTab.Saved,
                     onClick = {
-                        navController.navigate(Route.Saved.route) {
-                            launchSingleTop = true
-                            restoreState = true
+                        if (selectedTab != MainBottomTab.Saved) {
+                            navController.navigateMainTab(Route.Saved.route)
                         }
                     }
                 )
             }
 
-            // Account Item (Unselected)
             BottomNavItem(
                 modifier = Modifier.weight(1f),
-                iconRes = R.drawable.account,
+                iconRes = R.drawable.ic_nav_account,
                 label = stringResource(R.string.account),
-                isSelected = false,
+                isSelected = selectedTab == MainBottomTab.Account,
                 onClick = {
-                    navController.navigate(Route.Account.route) {
-                        launchSingleTop = true
-                        restoreState = true
+                    if (selectedTab != MainBottomTab.Account) {
+                        navController.navigateMainTab(Route.Account.route)
                     }
                 }
             )

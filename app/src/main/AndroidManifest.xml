@@ -47,8 +47,7 @@
 
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyBRILr2jQeBo4JgnOn2NbnwHojwtbc9ZsQ" />
-        <!--app key - AIzaSyBRILr2jQeBo4JgnOn2NbnwHojwtbc9ZsQ-->
+            android:value="AIzaSyA8Dp8JVC2pG_DAeKFNW2PiCmtX96DDlLA" />
         <!-- Firebase Cloud Messaging -->
         <service
             android:name=".notification.MyFirebaseMessagingService"

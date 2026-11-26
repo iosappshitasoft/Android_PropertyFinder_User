@@ -36,6 +36,7 @@ import com.app.propertyfinder.screen.developer.DeveloperDetailScreen
 import com.app.propertyfinder.screen.ExploreCommunityScreen
 import com.app.propertyfinder.screen.FAQScreen
 import com.app.propertyfinder.screen.HelpScreen
+import com.app.propertyfinder.screen.HomeLandingScreen
 import com.app.propertyfinder.screen.HomeScreen
 import com.app.propertyfinder.screen.ImageCropScreen
 import com.app.propertyfinder.screen.ImagesFullviewScreen
@@ -537,7 +538,20 @@ fun SetupNavGraph(navController: NavHostController) {
 
 
         // Shared ViewModel graph only for inside screens
-        navigation(startDestination = Route.Home.route, route = Route.MainGraph.route) {
+        navigation(startDestination = Route.HomeLanding.route, route = Route.MainGraph.route) {
+            composable(Route.HomeLanding.route) { backStackEntry ->
+                val parentEntry = remember(backStackEntry) {
+                    navController.getBackStackEntry(Route.MainGraph.route)
+                }
+                val viewModel: PropertyViewModel = hiltViewModel(parentEntry)
+                if (state == ConnectionState.Available) {
+                    EnterAnimation {
+                        HomeLandingScreen(navController = navController, viewModel = viewModel)
+                    }
+                } else {
+                    EnterAnimation { NetworkUnavailableScreen() }
+                }
+            }
             composable(Route.Home.route) { backStackEntry ->
                 val parentEntry = remember(backStackEntry) {
                     navController.getBackStackEntry(Route.MainGraph.route)

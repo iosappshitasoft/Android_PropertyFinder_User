@@ -76,6 +76,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import java.time.Duration
 import java.time.Instant
@@ -146,7 +147,7 @@ fun HomePropertyItem(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(175.dp)
+                    .height(136.dp)
                     .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             ) {
                 SubcomposeAsyncImage(
@@ -164,7 +165,7 @@ fun HomePropertyItem(
                             Image(
                                 painter = painterResource(R.drawable.ic_placeholder),
                                 contentDescription = null,
-                                modifier = Modifier.size(150.dp)
+                                modifier = Modifier.size(136.dp)
                             )
                         }
                     },
@@ -178,7 +179,7 @@ fun HomePropertyItem(
                             Image(
                                 painter = painterResource(R.drawable.ic_placeholder),
                                 contentDescription = null,
-                                modifier = Modifier.size(150.dp)
+                                modifier = Modifier.size(136.dp)
                             )
                         }
                     }
@@ -206,13 +207,15 @@ fun HomePropertyItem(
                             label = "For Rent",
                             background = Color(0xFFEA3934),
                             contentColor = Color.White,
-                            icon = Icons.Filled.Home
+                            icon = Icons.Filled.Home,
+                            listingTagSpec = true
                         )
                         else -> ListingCornerBadge(
                             label = "Featured",
                             background = Color(0xFF1B0078),
                             contentColor = Color.White,
-                            icon = Icons.Filled.Star
+                            icon = Icons.Filled.Star,
+                            listingTagSpec = true
                         )
                     }
                 }
@@ -223,7 +226,7 @@ fun HomePropertyItem(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = 12.dp, end = 12.dp)
-                            .size(30.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
                             .background(
                                 color = if (isSaved) Color(0xFFFFEAEA) else Color.White.copy(alpha = 0.85f)
@@ -464,11 +467,7 @@ fun HomePropertyItem(
                     val slashIndex = priceText.indexOf(" /")
                     if (slashIndex != -1) {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            AppTextBold(
-                                text = priceText.substring(0, slashIndex).trim(),
-                                fontSize = 18.sp,
-                                color = Color(0xFF1B0078)
-                            )
+                            PropertyPriceText(text = priceText.substring(0, slashIndex).trim())
                             AppTextRegular(
                                 text = priceText.substring(slashIndex),
                                 fontSize = 13.sp,
@@ -477,21 +476,26 @@ fun HomePropertyItem(
                             )
                         }
                     } else {
-                        AppTextBold(
-                            text = priceText.trim(),
-                            fontSize = 18.sp,
-                            color = Color(0xFF1B0078)
-                        )
+                        PropertyPriceText(text = priceText.trim())
                     }
                     AppSpacerV(3)
                 }
 
                 // 2. Title
-                AppTextBold(
+                Text(
                     text = propertyModel.title.orEmpty(),
-                    fontSize = 13.sp,
                     color = MolumulkCharcoal,
-                    lineHeight = 20.sp,
+                    fontSize = 13.sp,
+                    fontFamily = AppFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp,
+                    lineHeight = 19.5.sp,
+                    style = TextStyle(
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.None
+                        )
+                    ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -518,11 +522,21 @@ fun HomePropertyItem(
                             tint = MolumulkMutedSlate,
                             modifier = Modifier.size(25.dp)
                         )
-                        AppTextRegular(
+                        Text(
                             text = locationText,
                             modifier = Modifier.offset(x = (-5).dp),
                             color = MolumulkMutedSlate,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = 0.sp,
+                            lineHeight = 16.5.sp,
+                            style = TextStyle(
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.None
+                                )
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -649,16 +663,35 @@ fun HomePropertyItem(
 }
 
 @Composable
+private fun PropertyPriceText(text: String) {
+    Text(
+        text = text,
+        color = Color(0xFF1B0078),
+        fontSize = 16.sp,
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp,
+        lineHeight = 24.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
 private fun ListingCornerBadge(
     label: String,
     background: Color,
     contentColor: Color,
-    icon: ImageVector
+    icon: ImageVector,
+    listingTagSpec: Boolean = false
 ) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
-            .height(25.dp)
+            .then(
+                if (listingTagSpec) Modifier.width(76.dp).height(23.dp)
+                else Modifier.height(25.dp)
+            )
             .shadow(
                 elevation = 2.dp,
                 shape = shape,
@@ -668,22 +701,38 @@ private fun ListingCornerBadge(
             )
             .clip(shape)
             .background(background)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = if (listingTagSpec) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(
+            if (listingTagSpec) 3.dp else 4.dp,
+            Alignment.CenterHorizontally
+        )
     ) {
         AppImage(
             imageVector = icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(11.dp)
+            modifier = Modifier.size(if (listingTagSpec) 10.dp else 11.dp)
         )
-        AppTextBold(
-            text = label,
-            color = contentColor,
-            fontSize = 11.sp,
-            lineHeight = 11.sp
-        )
+        if (listingTagSpec) {
+            Text(
+                text = label,
+                color = contentColor,
+                fontSize = 10.sp,
+                fontFamily = AppFontFamily,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp,
+                lineHeight = 15.sp,
+                maxLines = 1
+            )
+        } else {
+            AppTextBold(
+                text = label,
+                color = contentColor,
+                fontSize = 11.sp,
+                lineHeight = 11.sp
+            )
+        }
     }
 }
 

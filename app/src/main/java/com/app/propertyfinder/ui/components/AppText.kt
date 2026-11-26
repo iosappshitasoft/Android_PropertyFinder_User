@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -130,7 +131,8 @@ fun AppTextBold(
     lineHeight: TextUnit = TextUnit.Unspecified,
     textAlign: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip
+    overflow: TextOverflow = TextOverflow.Clip,
+    fontFamily: FontFamily = AppFontFamily
 ) {
     Text(
         text = text,
@@ -138,7 +140,7 @@ fun AppTextBold(
         color = color,
         fontSize = fontSize,
         lineHeight = lineHeight,
-        fontFamily = AppFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.W700,
         textAlign = textAlign,
         maxLines = maxLines,

@@ -222,7 +222,7 @@ fun ContactDetailsScreen(navController: NavController) {
         snackbarManager.showSuccess("success")
         scope.launch {
             delay(600)
-            navController.navigate(Route.Home.route)
+            navController.navigate(Route.HomeLanding.route)
         }
     }
 

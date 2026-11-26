@@ -5,6 +5,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -14,7 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +29,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,8 +44,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +67,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,6 +85,7 @@ import com.app.propertyfinder.api.dto.response.ProjectTimelineItem
 import com.app.propertyfinder.api.dto.response.ProjectAuthorizedAgency
 import com.app.propertyfinder.api.dto.response.PropertyImageItem
 import com.app.propertyfinder.api.dto.response.ProjectPaymentPlanItem
+import com.app.propertyfinder.api.dto.response.ProjectUnitLayout
 import com.app.propertyfinder.api.viewmodel.PropertyViewModel
 import com.app.propertyfinder.googlemap_helper.bitmapDescriptorFromVector
 import com.app.propertyfinder.navigation.Route
@@ -93,9 +104,9 @@ import com.app.propertyfinder.ui.components.CornerButton
 import com.app.propertyfinder.ui.components.PrimaryRoundButton
 import com.app.propertyfinder.ui.components.HtmlText
 import com.app.propertyfinder.screen.company.buildImageUrl
-import com.app.propertyfinder.ui.theme.DividerColor
-import com.app.propertyfinder.ui.theme.OTPVerifiedBtn
-import com.app.propertyfinder.ui.theme.Background
+import com.app.propertyfinder.ui.theme.AppFontFamily
+import com.app.propertyfinder.ui.theme.LiberationSans
+import com.app.propertyfinder.ui.theme.MolumulkPrimaryCoralRed
 import com.app.propertyfinder.ui.theme.TextPrimary
 import com.app.propertyfinder.ui.theme.TextSecondary
 import com.app.propertyfinder.utils.Constants
@@ -301,42 +312,52 @@ fun NewProjectDetailsScreen(
     val mapLng = coordinates.getOrNull(0) ?: 55.2718
     val mapLat = coordinates.getOrNull(1) ?: 25.2058
 
-    val heroSectionHeight = 225.dp + systemBarsHeight
-    val thumbRowHeight = 100.dp
-    val videoSectionHeight = 225.dp
-    val sheetOverlap = 180.dp
-    val scrollTopPadding = heroSectionHeight + thumbRowHeight + videoSectionHeight - sheetOverlap
+    val developerImageBaseUrl = PrefUtils.getString(
+        Constants.TAG_URL_DEVELOPER_IMG,
+        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/"
+    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/" }
+    val developerLogoUrl = buildImageUrl(developerImageBaseUrl, project?.developer?.logo)
+    val unitLayouts = project?.unitsFromDeveloper.orEmpty().flatMap { it.layouts }
+    val bedroomValues = project?.bedroomOptions?.takeIf { it.isNotEmpty() }
+        ?: unitLayouts.mapNotNull { it.bedrooms }
+    val bedsText = formatStatRange(bedroomValues, studioForZero = true)
+    val bathsText = formatStatRange(unitLayouts.mapNotNull { it.bathrooms })
+    val areaText = formatProjectArea(unitLayouts)
+    val propertyTypeText = project?.propertyTypes
+        ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+        ?.distinct()
+        ?.joinToString(", ")
+        ?.ifBlank { null }
+        ?: project?.keyInformation?.propertyTypes?.takeIf { it.isNotBlank() }
+        ?: unitLayouts.firstNotNullOfOrNull { it.propertyType?.name?.takeIf { name -> name.isNotBlank() } }
+        ?: "-"
+    val amenityNames = availableAmenities.map { it.title }.filter { it.isNotBlank() }
     val galleryUrls = remember(projectImages, projectImageBaseUrl) {
         projectImages.sortedBy { it.order ?: Int.MAX_VALUE }
             .mapNotNull { buildImageUrl(projectImageBaseUrl, it.url) }
     }
-    var selectedImageIndex by remember(propertyId) { mutableStateOf(0) }
-    LaunchedEffect(propertyId, projectImages, galleryUrls) {
-        val sorted = projectImages.sortedBy { it.order ?: Int.MAX_VALUE }
-        val primaryIdx = sorted.indexOfFirst { it.isPrimary == true }
-        val idx = when {
-            primaryIdx >= 0 -> primaryIdx
-            else -> 0
-        }
-        val maxIdx = (galleryUrls.size - 1).coerceAtLeast(0)
-        selectedImageIndex = if (galleryUrls.isEmpty()) 0 else idx.coerceIn(0, maxIdx)
-    }
     val fullVideoTourUrl = remember(project?.videoTour, projectVideoBaseUrl) {
         resolveCdnOrAbsoluteMediaUrl(project?.videoTour, projectVideoBaseUrl)
     }
+    val hasVideo = !fullVideoTourUrl.isNullOrBlank()
+    val totalMediaCount = galleryUrls.size + if (hasVideo) 1 else 0
+    val videoMediaIndex = if (hasVideo) galleryUrls.size else -1
+    val mediaPagerState = rememberPagerState(
+        initialPage = 0,
+        pageCount = { totalMediaCount.coerceAtLeast(1) }
+    )
     val virtualTourTrimmed = project?.virtualTour360?.trim().orEmpty()
     val context = LocalContext.current
     val navigateToMediaFullView = remember(
         navController,
         galleryUrls,
-        selectedImageIndex,
         titleText,
         fullVideoTourUrl
     ) {
-        { openVideoFirst: Boolean ->
+        { openVideoFirst: Boolean, imageIndex: Int ->
             navController.currentBackStackEntry?.savedStateHandle?.apply {
                 set("images", galleryUrls)
-                set("selectedImageIndex", selectedImageIndex)
+                set("selectedImageIndex", imageIndex)
                 set("imageTitle", titleText)
                 set("videoTourFullUrl", fullVideoTourUrl)
                 set("openVideoFirst", openVideoFirst)
@@ -344,153 +365,214 @@ fun NewProjectDetailsScreen(
             navController.navigate(Route.ImageFullView.route)
         }
     }
-    val heroImageUrl = galleryUrls.getOrNull(selectedImageIndex) ?: galleryUrls.firstOrNull()
+    val openReport = {
+        navController.currentBackStackEntry
+            ?.savedStateHandle
+            ?.set("reportType", "project")
+        navController.currentBackStackEntry
+            ?.savedStateHandle
+            ?.set("reportedItemId", dummyProperty.id)
+        navController.currentBackStackEntry
+            ?.savedStateHandle
+            ?.set("userType", "user")
+        navController.currentBackStackEntry
+            ?.savedStateHandle
+            ?.set("reason", "incorrect-info")
+        navController.navigate(Route.ReportProblem.route)
+    }
 
     Column(modifier = Modifier
         .fillMaxSize()
-        .background(colorResource(R.color.screen_bg_color))) {
+        .background(PropertyDetailPageBackground)) {
         Box(modifier = Modifier.fillMaxSize().weight(1f)) {
-            Column(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(heroSectionHeight)) {
-                    AppSubComposeAsyncImage(
-                        model = heroImageUrl,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(thumbRowHeight).padding(vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    repeat(3) { index ->
-                        val url = galleryUrls.getOrNull(index)
-                        Box(
-                            modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))) {
-                            AppSubComposeAsyncImage(
-                                model = url,
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                item {
+                    val mediaHeight = 280.dp + systemBarsHeight
+                    val sheetTopRadius = 24.dp
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(mediaHeight)
+                            .background(Color.Black)
+                            .clickable(enabled = totalMediaCount > 0) {
+                                val isCurVideo = mediaPagerState.currentPage == videoMediaIndex
+                                val imageIndex = if (isCurVideo) 0 else mediaPagerState.currentPage
+                                navigateToMediaFullView(isCurVideo, imageIndex)
+                            }
+                    ) {
+                        if (totalMediaCount > 0) {
+                            HorizontalPager(
+                                state = mediaPagerState,
+                                modifier = Modifier.fillMaxSize()
+                            ) { page ->
+                                if (page == videoMediaIndex && fullVideoTourUrl != null) {
+                                    val videoThumbnailUrl = galleryUrls.firstOrNull()
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (videoThumbnailUrl != null) {
+                                            AppSubComposeAsyncImage(
+                                                model = videoThumbnailUrl,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop,
+                                                alpha = 0.75f
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(54.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.6f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            AppImage(
+                                                resId = R.drawable.ic_video_play,
+                                                modifier = Modifier.size(36.dp)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    val imgUrl = galleryUrls.getOrNull(page)
+                                    if (imgUrl != null) {
+                                        AppSubComposeAsyncImage(
+                                            model = imgUrl,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Image(
+                                            painter = painterResource(R.drawable.welcome),
+                                            contentDescription = titleText,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Image(
+                                painter = painterResource(R.drawable.welcome),
+                                contentDescription = titleText,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
                         }
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(videoSectionHeight)
-                        .background(Color.Black.copy(alpha = 0.4f))
-                        .clickable(enabled = fullVideoTourUrl != null) {
-                            navigateToMediaFullView(true)
-                        }
-                ) {
-                    val videoThumbnailUrl = galleryUrls.getOrNull(3) ?: heroImageUrl
-                    if (videoThumbnailUrl != null) {
-                        AppSubComposeAsyncImage(
-                            model = videoThumbnailUrl,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                            alpha = 0.7f
-                        )
-                    }
-                    AppImage(
-                        resId = R.drawable.ic_video_play,
-                        modifier = Modifier
-                            .size(50.dp)
-                            .align(Alignment.Center)
-                            .offset(y = (-10).dp)
-                    )
-                }
-            }
 
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item {
-                    Box(modifier = Modifier
-                        .fillMaxWidth()
-                        .height(scrollTopPadding)
-                        .clickable(enabled = galleryUrls.isNotEmpty() || fullVideoTourUrl != null) {
-                            navigateToMediaFullView(false)
-                        })
-                }
-                item {
-                    Box(modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 30.dp)) {
+                        val currentDisplayIndex = if (totalMediaCount > 0) mediaPagerState.currentPage + 1 else 0
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 16.dp, bottom = sheetTopRadius + 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFFF3F4F6))
+                                    .clickable { openReport() }
+                                    .padding(horizontal = 9.dp, vertical = 1.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.ic_report_flag_figma,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Report",
+                                    color = TextPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    fontFamily = AppFontFamily
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFF1B0078))
+                                    .clickable {
+                                        navController.currentBackStackEntry
+                                            ?.savedStateHandle
+                                            ?.set("project_location_lat", mapLat)
+                                        navController.currentBackStackEntry
+                                            ?.savedStateHandle
+                                            ?.set("project_location_lng", mapLng)
+                                        navController.currentBackStackEntry
+                                            ?.savedStateHandle
+                                            ?.set("developer_phone_number", project?.developer?.phoneNumber.orEmpty())
+                                        navController.navigate(Route.PropertyLocation.route)
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 1.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.ic_view_map_white,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "View on Map",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    fontFamily = AppFontFamily
+                                )
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(140.dp)
-                                .align(Alignment.BottomCenter)
-                                .background(
-                                    Brush.verticalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to Color.Transparent,
-                                            0.4f to Color.Transparent,
-                                            0.7f to Background.copy(alpha = 0.6f),
-                                            1f to Background
-                                        )
-                                    )
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 16.dp, bottom = sheetTopRadius + 8.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color.Black.copy(alpha = 0.55f))
+                                .clickable {
+                                    val isCurVideo = mediaPagerState.currentPage == videoMediaIndex
+                                    val imageIndex = if (isCurVideo) 0 else mediaPagerState.currentPage
+                                    navigateToMediaFullView(isCurVideo, imageIndex)
+                                }
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AppImage(
+                                    resId = R.drawable.beds_new,
+                                    modifier = Modifier.size(17.dp),
+                                    tint = Color.White
                                 )
+                                Text(
+                                    text = "$currentDisplayIndex / $totalMediaCount",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    fontFamily = AppFontFamily
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(sheetTopRadius)
+                                .clip(RoundedCornerShape(topStart = sheetTopRadius, topEnd = sheetTopRadius))
+                                .background(PropertyDetailPageBackground)
                         )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomCenter),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val developerUrl = project?.developer?.logo
-                    val developerImageBaseUrl = PrefUtils.getString(
-                        Constants.TAG_URL_DEVELOPER_IMG,
-                        "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/"
-                    ).orEmpty().ifBlank { "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/developer/" }
-                    AppSubComposeAsyncImage(
-                        model = buildImageUrl(developerImageBaseUrl, developerUrl),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .padding(start = 15.dp)
-                            .width(55.dp)
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                    )
-
-                    AppImage(
-                        resId = R.drawable.ic_report,
-                        contentDescription = "Report",
-                        modifier = Modifier
-                            .width(110.dp)
-                            .clickable {
-                                navController.currentBackStackEntry
-                                    ?.savedStateHandle
-                                    ?.set("reportType", "project")
-                                navController.currentBackStackEntry
-                                    ?.savedStateHandle
-                                    ?.set("reportedItemId", dummyProperty.id)
-                                navController.currentBackStackEntry
-                                    ?.savedStateHandle
-                                    ?.set("userType", "user")
-                                navController.currentBackStackEntry
-                                    ?.savedStateHandle
-                                    ?.set("reason", "incorrect-info")
-                                navController.navigate(Route.ReportProblem.route)
-                            },
-                        contentScale = ContentScale.FillBounds
-                    )
-                }
                     }
                 }
                 item {
                     PropertyDetailsSection(
                         dummyProperty = dummyProperty,
-                        navController = navController,
-                        lat = mapLat,
-                        lng = mapLng,
                         isVerified = project?.isVerified == true,
-                        amenitiesCount = availableAmenities.size,
-                        shareLink = project?.shareLink.takeIf { !it.isNullOrBlank() }
-                            ?: "https://molumulk.tj/projectdrilldown/${project?.id ?: ""}",
-                        developerPhoneNumber = project?.developer?.phoneNumber.orEmpty()
+                        bedsText = bedsText,
+                        bathsText = bathsText,
+                        areaText = areaText,
+                        propertyTypeText = propertyTypeText,
+                        developerLogoUrl = developerLogoUrl
                     )
                 }
                 item {
@@ -498,76 +580,46 @@ fun NewProjectDetailsScreen(
                         ProjectDetailsSection(safeProject, navController)
                     }
                 }
+                if (amenityNames.isNotEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(PropertyDetailPageBackground)
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 10.dp, bottom = 20.dp)
+                        ) {
+                            DetailSectionHeading(text = stringResource(R.string.amenities))
+                            AppSpacerV(10)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                amenityNames.forEach { amName ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(16.dp))
+                                            .background(Color(0xFFF9FAFB))
+                                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = amName,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            color = TextPrimary,
+                                            fontFamily = AppFontFamily
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 item {
                     project?.let { safeProject ->
                         KeyInformationSection(safeProject)
-                    }
-                }
-
-                item {
-                    Column(modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Background)
-                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 17.dp)) {
-                        AppTextBold(text = stringResource(R.string.amenities), fontSize = 16.sp, color = TextPrimary)
-                    }
-                }
-                items(count = minOf(availableAmenities.size, 4)) { index ->
-                    val item = availableAmenities[index]
-                    Row( verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Background)
-                            .padding(horizontal = 20.dp, vertical = 10.dp)) {
-                        Box(modifier = Modifier
-                            .size(37.dp)
-                            .background(color = Color.White, shape = RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (!item.iconUrl.isNullOrBlank()) {
-                                AppSubComposeAsyncImage(
-                                    model = item.iconUrl,
-                                    modifier = Modifier.size(20.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            } else {
-                                AppImage(
-                                    resId = item.icon,
-                                    contentDescription = item.title, tint = Color.Gray,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-
-                        AppTextMedium(text = item.title, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 10.dp))
-                    }
-                }
-                item {
-                    Column (modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Background)
-                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp)) {
-                        AppSpacerV(10)
-                        PrimaryRoundButton(
-                            text = if (availableAmenities.size > 4) {
-                                "Show all amenities (${availableAmenities.size - 4})"
-                            } else {
-                                "No more amenities"
-                            },
-                            onClick = {
-                                val navItems = availableAmenities.map {
-                                    AllAmenitiesNavItem(title = it.title, iconUrl = it.iconUrl)
-                                }
-                                navController.currentBackStackEntry
-                                    ?.savedStateHandle
-                                    ?.set("amenities_json", Gson().toJson(navItems))
-                                navController.navigate(Route.AllAmenities.route)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            containerColor = colorResource(R.color.darkBlue),
-                            contentColor = Color.White,
-                            cornerRadius = 10.dp
-                        )
                     }
                 }
 
@@ -651,23 +703,30 @@ fun NewProjectDetailsScreen(
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier
-                    .size(35.dp)
-                    .clickable { navController.popBackStack() }) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable { navController.popBackStack() },
+                    contentAlignment = Alignment.Center
+                ) {
                     AppImage(
-                        resId = R.drawable.ic_bg_back_arrow,
+                        resId = R.drawable.ic_back_figma_round,
                         contentDescription = stringResource(R.string.back),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.size(36.dp)
                     )
                 }
 
-                Box(modifier = Modifier
-                    .size(35.dp)
-                    .clickable {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .clickable {
                         val sLink = project?.shareLink.takeIf { !it.isNullOrBlank() }
                             ?: "https://molumulk.tj/projectdrilldown/${project?.id ?: ""}"
                         val shareText = "${project?.projectName ?: ""}\n$sLink".trim()
@@ -678,19 +737,26 @@ fun NewProjectDetailsScreen(
                             putExtra(Intent.EXTRA_TEXT, shareText)
                         }
                         context.startActivity(Intent.createChooser(shareIntent, "Share via"))
-                    }) {
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
                     AppImage(
-                        resId = R.drawable.ic_bg_share,
+                        resId = R.drawable.figmashare,
                         contentDescription = "Share",
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
         }
 
-        Surface(modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding(), color = Color.Black, shadowElevation = 8.dp) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+            color = Color.White,
+            shadowElevation = 10.dp,
+            border = BorderStroke(1.dp, Color(0xFFEEEEEE))
+        ) {
             Column (){
                 /*Row(
                     modifier = Modifier
@@ -719,83 +785,70 @@ fun NewProjectDetailsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
-                    AppImage(
-                        resId = R.drawable.ic_mail_btn,
-                        contentDescription = "mail",
+                    Row(
                         modifier = Modifier
-                            .size(50.dp)
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, Color(0xFFB8B0D3), RoundedCornerShape(12.dp))
+                            .background(Color.White)
                             .clickable {
-                                val developerEmail = project?.developer?.email.orEmpty().trim()
-                                if (developerEmail.isEmpty()) {
-                                    CustomToastMessage.showError(context, "Developer email is not available")
-                                } else {
-                                    val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                        data = Uri.parse("mailto:$developerEmail")
-                                        putExtra(Intent.EXTRA_SUBJECT, "Inquiry about ${project?.projectName.orEmpty()}")
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Hello,\n\nI am interested in the project \"${project?.projectName.orEmpty()}\". Please provide more details.\n\nThank you."
-                                        )
-                                    }
-                                    try {
-                                        context.startActivity(emailIntent)
-                                    } catch (e: Exception) {
-                                        CustomToastMessage.showError(context, "No email app found on this device")
-                                    }
-                                }
-                            }
-                    )
-
-                    // Price in center
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        AppTextRegular(text = "Launch price", color = TextSecondary, fontSize = 12.sp)
-
-                        AppSpacerV(5)
-                        AppTextBold(
-                            text = dummyProperty.price,
-                            color = Color.White,
-                            fontSize = 16.sp
+                                openProjectWhatsApp(context, project?.developer?.phoneNumber.orEmpty())
+                            },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppImage(
+                            resId = R.drawable.whatapp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        AppSpacerH(8)
+                        Text(
+                            text = "Message",
+                            color = Color(0xFF1B0078),
+                            fontFamily = LiberationSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            letterSpacing = 0.sp,
+                            textAlign = TextAlign.Center,
+                            style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
                         )
                     }
 
-                    AppImage(
-                        resId = R.drawable.ic_whatsapp_btn,
-                        contentDescription = "whatsapp",
+                    Row(
                         modifier = Modifier
-                            .size(50.dp)
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MolumulkPrimaryCoralRed)
                             .clickable {
-                                val rawPhone = project?.developer?.phoneNumber.orEmpty().trim()
-                                when {
-                                    rawPhone.isEmpty() -> {
-                                        CustomToastMessage.showError(context, "Developer phone number is not available")
-                                    }
-                                    else -> {
-                                        val normalizedPhone = rawPhone.removePrefix("+")
-                                        val waUri = Uri.parse("https://wa.me/$normalizedPhone")
-                                        val waIntent = Intent(Intent.ACTION_VIEW, waUri).apply {
-                                            setPackage("com.whatsapp")
-                                        }
-                                        val waBusinessIntent = Intent(Intent.ACTION_VIEW, waUri).apply {
-                                            setPackage("com.whatsapp.w4b")
-                                        }
-                                        try {
-                                            context.startActivity(waIntent)
-                                        } catch (e1: Exception) {
-                                            try {
-                                                context.startActivity(waBusinessIntent)
-                                            } catch (e2: Exception) {
-                                                CustomToastMessage.showError(context, "WhatsApp is not installed on this device")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                    )
+                                openProjectDialer(context, project?.developer?.phoneNumber.orEmpty())
+                            },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppImage(
+                            resId = R.drawable.new_call,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        AppSpacerH(8)
+                        Text(
+                            text = "Call",
+                            color = Color.White,
+                            fontFamily = LiberationSans,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            letterSpacing = 0.sp,
+                            textAlign = TextAlign.Center,
+                            style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+                        )
+                    }
                 }
             }
         }
@@ -833,7 +886,7 @@ fun TopViewImagesSection(
                             colors = listOf(
                                 Color.Transparent,
                                 Color.Transparent,
-                                Background.copy(alpha = 0.65f)
+                                PropertyDetailPageBackground.copy(alpha = 0.65f)
                             )
                         )
                     )
@@ -974,99 +1027,171 @@ fun TopViewImagesSection(
 @Composable
 fun PropertyDetailsSection(
     dummyProperty: DummyProperty,
-    navController: NavController,
-    lat: Double,
-    lng: Double,
     isVerified: Boolean,
-    amenitiesCount: Int,
-    shareLink: String? = null,
-    developerPhoneNumber: String = ""
+    bedsText: String,
+    bathsText: String,
+    areaText: String,
+    propertyTypeText: String,
+    developerLogoUrl: String? = null
 ) {
-    Column (modifier = Modifier.background(Background)) {
-        AppSpacerV(10)
-        Column(modifier = Modifier
+    Column(
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)) {
-            AppTextBold(text = dummyProperty.title, fontSize = 16.sp, color = TextPrimary)
-            AppSpacerV(5)
-            Row (verticalAlignment = Alignment.CenterVertically){
-                Icon(
-                    painter = painterResource(id = R.drawable.location),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = TextSecondary
-                )
-
-                AppSpacerH(5)
-                AppTextRegular(text = dummyProperty.location, color = TextSecondary, fontSize = 14.sp)
-            }
-            AppSpacerV(10)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            if (isVerified) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+            .offset(y = (-12).dp)
+            .background(PropertyDetailPageBackground)
+            .padding(top = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            if (!developerLogoUrl.isNullOrBlank()) {
+                AppSubComposeAsyncImage(
+                    model = developerLogoUrl,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .weight(1f)
-                        .background(OTPVerifiedBtn)
+                        .width(55.dp)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                )
+                AppSpacerV(10)
+            }
+            Text(
+                text = dummyProperty.price,
+                color = Color(0xFF1B0078),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = LiberationSans,
+                letterSpacing = (-0.55).sp,
+                lineHeight = 30.25.sp,
+                style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+            )
+            AppSpacerV(6)
+            Text(
+                text = dummyProperty.title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                fontFamily = LiberationSans,
+                letterSpacing = 0.sp,
+                lineHeight = 25.5.sp,
+                style = TextStyle(lineHeightStyle = DetailMiddleLineHeight),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            AppSpacerV(2)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(x = (-8).dp)
+                        .padding(end = if (isVerified) 88.dp else 0.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AppImage(
-                        resId = R.drawable.ic_sharp_verified_user,
-                        contentDescription = "verified",
-                        modifier = Modifier.size(12.dp)
+                    Icon(
+                        painter = painterResource(R.drawable.new_location),
+                        contentDescription = null,
+                        modifier = Modifier.size(25.dp)
                     )
-                    AppTextMedium(
-                        text = "VERIFIED",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(vertical = 5.dp, horizontal = 8.dp)
+                    Text(
+                        text = dummyProperty.location,
+                        modifier = Modifier
+                            .offset(x = (-5).dp)
+                            .width(148.dp)
+                            .height(17.dp),
+                        color = TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        fontFamily = AppFontFamily,
+                        letterSpacing = 0.sp,
+                        lineHeight = 16.5.sp,
+                        style = TextStyle(lineHeightStyle = DetailMiddleLineHeight),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                if (isVerified) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .height(17.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFFC4FAE0))
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.new_verified),
+                            contentDescription = "Verified",
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = "Verified",
+                            color = Color(0xFF12B76A),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            fontFamily = LiberationSans,
+                            letterSpacing = 0.sp,
+                            lineHeight = 16.5.sp,
+                            style = TextStyle(lineHeightStyle = DetailMiddleLineHeight),
+                            maxLines = 1
+                        )
+                    }
+                }
             }
+            AppSpacerV(16)
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .background(DividerColor)) {
-                AppTextMedium(
-                    text = "${amenitiesCount}+ Amenities",
-                    color = Color.Gray,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(vertical = 5.dp, horizontal = 8.dp)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(
+                    thickness = 0.8.dp,
+                    color = Color(0xFFF0F0F0)
                 )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .background(Color.Black)
-                    .clickable {
-                        navController.currentBackStackEntry
-                            ?.savedStateHandle
-                            ?.set("project_location_lat", lat)
-                        navController.currentBackStackEntry
-                            ?.savedStateHandle
-                            ?.set("project_location_lng", lng)
-                        navController.currentBackStackEntry
-                            ?.savedStateHandle
-                            ?.set("developer_phone_number", developerPhoneNumber)
-                        navController.navigate(Route.PropertyLocation.route)
-                    }) {
-                AppImage(
-                    resId = R.drawable.ic_map_detail,
-                    contentDescription = "map",
-                    modifier = Modifier.size(13.dp)
-                )
-                AppTextMedium(
-                    text = "View on map",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(vertical = 5.dp, horizontal = 8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PropertyStatItem(
+                        modifier = Modifier.weight(0.8f),
+                        iconRes = R.drawable.beds_new,
+                        iconSize = 16.dp,
+                        value = bedsText,
+                        label = "Beds"
+                    )
+                    PropertyStatDivider(modifier = Modifier.padding(horizontal = 6.dp))
+                    PropertyStatItem(
+                        modifier = Modifier.weight(0.9f),
+                        iconRes = R.drawable.figmabath,
+                        iconSize = 16.dp,
+                        value = bathsText,
+                        label = "Baths"
+                    )
+                    PropertyStatDivider(modifier = Modifier.padding(horizontal = 6.dp))
+                    PropertyStatItem(
+                        modifier = Modifier.weight(0.9f),
+                        iconRes = R.drawable.figmasquare,
+                        iconSize = 16.dp,
+                        value = areaText,
+                        label = "Area"
+                    )
+                    PropertyStatDivider(modifier = Modifier.padding(horizontal = 10.dp))
+                    PropertyStatItem(
+                        modifier = Modifier.weight(1.8f),
+                        iconRes = R.drawable.figmaapartment_new,
+                        iconSize = 16.dp,
+                        value = propertyTypeText,
+                        label = "Property type"
+                    )
+                }
+                HorizontalDivider(
+                    thickness = 0.8.dp,
+                    color = Color(0xFFF0F0F0)
                 )
             }
         }
@@ -1075,94 +1200,103 @@ fun PropertyDetailsSection(
 
 @Composable
 fun ProjectDetailsSection(projectDetailItem: ProjectDetailItem, navController: NavController) {
-    fun getAreaRangeString(projectDetailItem: ProjectDetailItem): String? {
-        val layouts = projectDetailItem.unitsFromDeveloper.orEmpty().flatMap { it.layouts.orEmpty() }
-        val areaSqftList = layouts.mapNotNull { it.areaSqft }
-        val areaSqmList = layouts.mapNotNull { it.areaSqm }
-        
-        fun formatDouble(d: Double): String {
-            return if (d % 1.0 == 0.0) d.toInt().toString() else d.toString()
-        }
-        
-        val sqftStr = if (areaSqftList.isNotEmpty()) {
-            val minSqft = areaSqftList.minOrNull()
-            val maxSqft = areaSqftList.maxOrNull()
-            if (minSqft != null && maxSqft != null) {
-                if (minSqft == maxSqft) {
-                    "${formatDouble(minSqft)} sqft"
-                } else {
-                    "${formatDouble(minSqft)} - ${formatDouble(maxSqft)} sqft"
-                }
-            } else null
-        } else null
+    val description = projectDetailItem.description?.takeIf { it.isNotBlank() }
+        ?: projectDetailItem.aboutProject?.takeIf { it.isNotBlank() }
+        ?: ""
+    if (description.isBlank()) return
 
-        val sqmStr = if (areaSqmList.isNotEmpty()) {
-            val minSqm = areaSqmList.minOrNull()
-            val maxSqm = areaSqmList.maxOrNull()
-            if (minSqm != null && maxSqm != null) {
-                if (minSqm == maxSqm) {
-                    "${formatDouble(minSqm)} sqm"
-                } else {
-                    "${formatDouble(minSqm)} - ${formatDouble(maxSqm)} sqm"
-                }
-            } else null
-        } else null
-
-        return if (!sqftStr.isNullOrBlank() && !sqmStr.isNullOrBlank()) {
-            "$sqftStr / $sqmStr"
-        } else {
-            sqftStr ?: sqmStr
-        }
-    }
-
-    val projectFeatures = listOfNotNull(
-        projectDetailItem.keyInformation?.propertyTypes?.takeIf { it.isNotBlank() }?.let { "It's a $it" },
-        getAreaRangeString(projectDetailItem),
-        projectDetailItem.projectType?.takeIf { it.isNotBlank() }?.let { type ->
-            type.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
-        }
-    )
-
-    Column (modifier = Modifier
-        .fillMaxWidth()
-        .background(Background)
-        .padding(horizontal = 20.dp, vertical = 10.dp)){
-        AppTextSemiBold(text = stringResource(R.string.project_details),fontSize = 18.sp)
-        AppSpacerV(10)
-        
-        val description = projectDetailItem.description?.takeIf { it.isNotBlank() }
-            ?: projectDetailItem.aboutProject?.takeIf { it.isNotBlank() }
-            ?: ""
-        if (description.isNotBlank()) {
-            HtmlText(
-                html = description,
-                colorResId = R.color.textlight,
-                fontSizeSp = 14f,
-                modifier = Modifier.fillMaxWidth()
-            )
-            AppSpacerV(10)
-        }
-
-        projectFeatures.forEach {
-            Row(verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 5.dp)) {
-                AppTextMedium(text = "•", fontSize = 15.sp, modifier = Modifier.padding(end = 6.dp))
-                AppTextMedium(text = it, fontSize = 15.sp, modifier = Modifier.padding(end = 6.dp))
-            }
-        }
-        AppSpacerV(20)
-        PrimaryRoundButton(
-            text = stringResource(R.string.view_full_details),
-            onClick = {
-                navController.navigate(Route.ProjectDetails.createRoute(projectDetailItem.id.orEmpty()))
-            },
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = colorResource(R.color.darkBlue),
-            contentColor = Color.White,
-            cornerRadius = 10.dp
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PropertyDetailPageBackground)
+            .padding(horizontal = 16.dp)
+            .padding(top = 20.dp)
+    ) {
+        DetailSectionHeading(text = "Description")
+        AppSpacerV(6)
+        HtmlText(
+            html = description,
+            colorResId = R.color.textprimary,
+            fontSizeSp = 13f,
+            maxLines = 3,
+            modifier = Modifier.fillMaxWidth()
         )
-        AppSpacerV(20)
+        AppSpacerV(4)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable {
+                navController.navigate(Route.ProjectDetails.createRoute(projectDetailItem.id.orEmpty()))
+            }
+        ) {
+            Text(
+                text = "Read more",
+                color = Color(0xFF2563EB),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = AppFontFamily
+            )
+            AppSpacerH(4)
+            AppImage(
+                resId = R.drawable.ic_chevron_down,
+                modifier = Modifier.size(10.dp)
+            )
+        }
     }
+}
+
+private fun formatStatRange(values: List<Int>, studioForZero: Boolean = false): String {
+    val distinct = values.distinct().sorted()
+    if (distinct.isEmpty()) return "-"
+    fun label(value: Int): String {
+        return if (studioForZero && value == 0) "Studio" else value.toString()
+    }
+    if (distinct.size == 1) return label(distinct.first())
+    return "${label(distinct.first())}-${distinct.last()}"
+}
+
+private fun formatProjectArea(layouts: List<ProjectUnitLayout>): String {
+    fun format(value: Double): String {
+        return if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
+    }
+    fun range(values: List<Double>, unit: String): String {
+        val min = values.minOrNull() ?: return "-"
+        val max = values.maxOrNull() ?: return "-"
+        return if (min == max) "${format(min)} $unit" else "${format(min)}-${format(max)} $unit"
+    }
+    val areaSqm = layouts.mapNotNull { it.areaSqm }.filter { it > 0 }
+    if (areaSqm.isNotEmpty()) return range(areaSqm, "m²")
+    val areaSqft = layouts.mapNotNull { it.areaSqft }.filter { it > 0 }
+    if (areaSqft.isNotEmpty()) return range(areaSqft, "sqft")
+    return "-"
+}
+
+private fun openProjectWhatsApp(context: Context, rawPhone: String) {
+    val phone = rawPhone.trim()
+    if (phone.isEmpty()) {
+        CustomToastMessage.showError(context, "Developer phone number is not available")
+        return
+    }
+    val waUri = Uri.parse("https://wa.me/${phone.removePrefix("+")}")
+    val waIntent = Intent(Intent.ACTION_VIEW, waUri).apply { setPackage("com.whatsapp") }
+    val waBusinessIntent = Intent(Intent.ACTION_VIEW, waUri).apply { setPackage("com.whatsapp.w4b") }
+    try {
+        context.startActivity(waIntent)
+    } catch (_: Exception) {
+        try {
+            context.startActivity(waBusinessIntent)
+        } catch (_: Exception) {
+            CustomToastMessage.showError(context, "WhatsApp is not installed on this device")
+        }
+    }
+}
+
+private fun openProjectDialer(context: Context, rawPhone: String) {
+    val phone = rawPhone.trim()
+    if (phone.isEmpty()) {
+        CustomToastMessage.showError(context, "Developer phone number is not available")
+        return
+    }
+    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
 }
 
 @Composable
@@ -1180,7 +1314,7 @@ fun KeyInformationSection(projectDetailItem: ProjectDetailItem) {
         Column (modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 20.dp)){
-            AppTextSemiBold(text = stringResource(R.string.key_information))
+            DetailSectionHeading(text = stringResource(R.string.key_information))
             KeyInfoItem("Delivery date", formatDateToDisplay(keyInfo?.deliveryDate),true)
             KeyInfoItem("Location", locationValue,true)
             KeyInfoItem("Sale started at", formatDateToDisplay(projectDetailItem.saleStarted),true)
@@ -1206,7 +1340,7 @@ fun View360_BrochureSection(
     }
     Column (modifier = Modifier
         .fillMaxWidth()
-        .background(Background)
+        .background(PropertyDetailPageBackground)
         .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 25.dp)){
         // 360 degree view
         Box(modifier = Modifier
@@ -1336,14 +1470,14 @@ fun PaymentPlansSection(
 
     Column (modifier = Modifier
         .fillMaxWidth()
-        .background(Background)
+        .background(PropertyDetailPageBackground)
         .padding(horizontal = 20.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AppTextSemiBold(stringResource(R.string.payment_plans))
+            DetailSectionHeading(text = stringResource(R.string.payment_plans))
 
             if (plans.isNotEmpty()) {
                 Box {
@@ -1476,7 +1610,7 @@ fun AuthorisedAgenciesItem(agencyList: DummyAgency, position: Int, onClick: () -
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(horizontal = 20.dp, vertical = 5.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(10.dp),
@@ -1545,7 +1679,7 @@ fun SimilarProjectsItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(10.dp),
@@ -1681,7 +1815,7 @@ fun SimilarProjectsItem(
 fun ProjectTimelineScreen(timelineItems: List<ProjectTimelineItem>) {
     Card(modifier = Modifier
         .fillMaxWidth()
-        .background(Background)
+        .background(PropertyDetailPageBackground)
         .padding(horizontal = 20.dp)
         .offset(y = (-20).dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF0E0E0E)),
@@ -1773,10 +1907,10 @@ fun About_Master_PropertyLoc_View(
     Column (
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(vertical = 5.dp, horizontal = 20.dp)
     ) {
-        AppTextSemiBold(stringResource(R.string.about_the_project))
+        DetailSectionHeading(text = stringResource(R.string.about_the_project))
 
         HtmlText(
             html = projectDetailItem?.description?.takeIf { it.isNotBlank() } ?: projectDetailItem?.aboutProject.orEmpty(),
@@ -1804,7 +1938,7 @@ fun About_Master_PropertyLoc_View(
     }
     Box(modifier = Modifier
         .fillMaxWidth()
-        .background(Background)
+        .background(PropertyDetailPageBackground)
         .height(250.dp)
         .padding(horizontal = 20.dp)
         .clip(RoundedCornerShape(10.dp))){
@@ -1838,14 +1972,14 @@ fun About_Master_PropertyLoc_View(
     Row(modifier = Modifier
         .height(10.dp)
         .fillMaxWidth()
-        .background(Background)){}
+        .background(PropertyDetailPageBackground)){}
     AppDivider(color = Color.LightGray, thickness = 1.dp)
     Column (modifier = Modifier
         .fillMaxWidth()
-        .background(Background)
+        .background(PropertyDetailPageBackground)
         .padding(vertical = 20.dp, horizontal = 20.dp)
     ) {
-        AppTextSemiBold(stringResource(R.string.masterplan))
+        DetailSectionHeading(text = stringResource(R.string.masterplan))
 
         val projectImageBaseUrl = PrefUtils.getString(
             Constants.TAG_URL_PROJECT_IMG,
@@ -1902,11 +2036,13 @@ fun About_Master_PropertyLoc_View(
     Column (
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(vertical = 20.dp, horizontal = 20.dp)
     ) {
-        AppTextSemiBold(stringResource(R.string.property_location),
-            modifier = Modifier.padding(bottom = 15.dp))
+        DetailSectionHeading(
+            text = stringResource(R.string.property_location),
+            modifier = Modifier.padding(bottom = 15.dp)
+        )
 
         Box(
             modifier = Modifier
@@ -1945,10 +2081,10 @@ fun About_Master_PropertyLoc_View(
     Column (
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(start = 20.dp, end = 20.dp, bottom = 5.dp)
     ) {
-        AppTextSemiBold(stringResource(R.string.authorised_agencies))
+        DetailSectionHeading(text = stringResource(R.string.authorised_agencies))
     }
 }
 @Composable
@@ -1961,7 +2097,7 @@ fun Faq_View(
     Column (
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(vertical = 5.dp, horizontal = 20.dp)
     ) {
         PrimaryRoundButton(
@@ -1986,16 +2122,16 @@ fun Faq_View(
     Row(modifier = Modifier
         .fillMaxWidth()
         .height(20.dp)
-        .background(Background)){}
+        .background(PropertyDetailPageBackground)){}
     AppDivider(color = Color.LightGray, thickness = 1.dp)
 
     Column (
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(vertical = 20.dp, horizontal = 20.dp)
     ) {
-        AppTextSemiBold(
+        DetailSectionHeading(
             text = stringResource(R.string.faq),
             modifier = Modifier.padding(bottom = 10.dp)
         )
@@ -2045,17 +2181,16 @@ fun Faq_View(
     Row(modifier = Modifier
         .fillMaxWidth()
         .height(20.dp)
-        .background(Background)){}
+        .background(PropertyDetailPageBackground)){}
     AppDivider(color = Color.LightGray, thickness = 1.dp)
 
     Column (
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(vertical = 20.dp, horizontal = 20.dp)
     ) {
-        AppTextSemiBold(stringResource(R.string.similar_projects),
-            modifier = Modifier.padding())
+        DetailSectionHeading(text = stringResource(R.string.similar_projects))
 
     }
     }
@@ -2066,12 +2201,14 @@ fun Report_View(navController: NavController, reportedItemId: String?) {
     Column (
         modifier = Modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(PropertyDetailPageBackground)
             .padding(horizontal = 20.dp, vertical = 50.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AppTextSemiBold(text = "Report this listing",
-            modifier = Modifier.padding(bottom = 10.dp))
+        DetailSectionHeading(
+            text = "Report this listing",
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
 
         AppTextLight(text = "If the Property or Agent is unusual or you faced some problems. please report us", fontSize = 15.sp,
             modifier = Modifier.padding(bottom = 10.dp, start = 15.dp, end = 15.dp),

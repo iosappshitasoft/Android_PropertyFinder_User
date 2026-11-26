@@ -513,7 +513,7 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
                                                     CustomToastMessage.showSuccess(context, "success")
                                                     coroutineScope.launch {
                                                         delay(1000)
-                                                        navController.navigate(Route.Home.route) {
+                                                        navController.navigate(Route.HomeLanding.route) {
                                                             popUpTo(Route.Welcome.route) { inclusive = true }
                                                         }
                                                     }

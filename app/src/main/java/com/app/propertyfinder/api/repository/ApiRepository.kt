@@ -105,6 +105,8 @@ class ApiRepository @Inject constructor(private val apiService: ApiService) {
                 )
             }
 
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ApiResult.Error(e.message ?: "Unknown error")
         }

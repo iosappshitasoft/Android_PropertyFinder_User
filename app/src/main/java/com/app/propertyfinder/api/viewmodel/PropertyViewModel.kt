@@ -22,6 +22,7 @@ import com.app.propertyfinder.helper.PropertyFilterState
 import com.app.propertyfinder.helper.DEFAULT_MAX_PRICE
 import com.app.propertyfinder.helper.DEFAULT_MIN_PRICE
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,6 +77,17 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
             }
         }
     }
+
+    /** Loads master data without replacing the shared search master-data state. */
+    fun fetchMasterData(
+        types: String,
+        onResult: (ApiResult<ApiEnvelope<MasterDataResponse>>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.getMasterData(types))
+        }
+    }
+
     fun clearMasterDataState() {
         _masterDataState.value = UiState()
     }
@@ -141,6 +153,9 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
     private var currentLimit = 15
     private var currentListingTypeId: String? = null
     private var currentSearchMode: SearchMode = SearchMode.PROPERTIES
+    private var propertySearchGeneration = 0
+    private var propertySearchJob: Job? = null
+    private var propertyNextPageJob: Job? = null
     private var defaultMinPriceBound: Float = sessionDefaultMinPriceBound
     private var defaultMaxPriceBound: Float = sessionDefaultMaxPriceBound
 
@@ -390,6 +405,10 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
         amenityIds: List<String>? = null,
         onResult: (ApiResult<ApiEnvelope<PropertyResponse>>) -> Unit
     ) {
+        val generation = ++propertySearchGeneration
+        propertySearchJob?.cancel()
+        propertyNextPageJob?.cancel()
+
         currentPage = 1
         currentLimit = limit
         currentListingTypeId = listingTypeId
@@ -401,7 +420,8 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
             errorMessage = null,
             currentPage = 1,
             items = emptyList(),
-            totalCount = 0
+            totalCount = 0,
+            hasNextPage = false
         )
 
         val request = if (isNewProjects) {
@@ -410,7 +430,7 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
             buildPropertyRequest(listingTypeId = listingTypeId, page = 1, limit = limit, amenityIds = amenityIds)
         }
 
-        viewModelScope.launch {
+        propertySearchJob = viewModelScope.launch {
             _propertyDataState.value = UiState(isLoading = true)
 
             when (val result = if (isNewProjects) {
@@ -419,6 +439,7 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
                 repository.propertyData(request, token = TokenManager.accessToken)
             }) {
                 is ApiResult.Success -> {
+                    if (generation != propertySearchGeneration) return@launch
                     val properties = if (isNewProjects) {
                         (result.body.data as? ProjectSearchResponse)?.projects?.map { it.toPropertyListItem() } ?: emptyList()
                     } else {
@@ -470,6 +491,7 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
                 }
 
                 is ApiResult.Error -> {
+                    if (generation != propertySearchGeneration) return@launch
                     _propertyDataState.value = UiState(
                         isLoading = false,
                         errorMessage = result.message,
@@ -497,9 +519,12 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
         onResult: (ApiResult<ApiEnvelope<PropertyResponse>>) -> Unit
     ) {
         val listingTypeId = currentListingTypeId ?: return
+        if (_propertyPaginationState.value.isFirstPageLoading) return
         if (_propertyPaginationState.value.isNextPageLoading) return
         if (!_propertyPaginationState.value.hasNextPage) return
 
+        val generation = propertySearchGeneration
+        val searchMode = currentSearchMode
         val nextPage = currentPage + 1
 
         _propertyPaginationState.value = _propertyPaginationState.value.copy(
@@ -507,7 +532,7 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
             errorMessage = null
         )
 
-        val request = if (currentSearchMode == SearchMode.PROJECTS) {
+        val request = if (searchMode == SearchMode.PROJECTS) {
             buildProjectRequest(
                 page = nextPage,
                 limit = currentLimit,
@@ -522,14 +547,15 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
             )
         }
 
-        viewModelScope.launch {
-            when (val result = if (currentSearchMode == SearchMode.PROJECTS) {
+        propertyNextPageJob = viewModelScope.launch {
+            when (val result = if (searchMode == SearchMode.PROJECTS) {
                 repository.projectData(request)
             } else {
                 repository.propertyData(request, token = TokenManager.accessToken)
             }) {
                 is ApiResult.Success -> {
-                    val newItems = if (currentSearchMode == SearchMode.PROJECTS) {
+                    if (generation != propertySearchGeneration) return@launch
+                    val newItems = if (searchMode == SearchMode.PROJECTS) {
                         (result.body.data as? ProjectSearchResponse)?.projects?.map { it.toPropertyListItem() } ?: emptyList()
                     } else {
                         (result.body.data as? PropertyResponse)?.properties ?: emptyList()
@@ -538,7 +564,7 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
                     val updatedItems = oldItems + newItems
 
                     val hasNextPage = extractHasNextPage(
-                        hasNextFromApi = if (currentSearchMode == SearchMode.PROJECTS) {
+                        hasNextFromApi = if (searchMode == SearchMode.PROJECTS) {
                             (result.body.data as? ProjectSearchResponse)?.pagination?.hasNextPage
                         } else {
                             (result.body.data as? PropertyResponse)?.pagination?.hasNextPage
@@ -546,7 +572,7 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
                         loadedItemsCount = newItems.size,
                         limit = currentLimit
                     )
-                    val totalCount = if (currentSearchMode == SearchMode.PROJECTS) {
+                    val totalCount = if (searchMode == SearchMode.PROJECTS) {
                         (result.body.data as? ProjectSearchResponse)?.pagination?.totalProjects
                     } else {
                         (result.body.data as? PropertyResponse)?.pagination?.totalProperties
@@ -568,6 +594,7 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
                 }
 
                 is ApiResult.Error -> {
+                    if (generation != propertySearchGeneration) return@launch
                     _propertyPaginationState.value = _propertyPaginationState.value.copy(
                         isNextPageLoading = false,
                         errorMessage = result.message

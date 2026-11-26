@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.app.propertyfinder.R
@@ -43,6 +44,11 @@ val AppFontFamily = FontFamily(
     Font(R.font.font_medium, FontWeight.Medium),
     Font(R.font.font_semibold, FontWeight.SemiBold),
     Font(R.font.font_bold, FontWeight.Bold)
+)
+
+val LiberationSans = FontFamily(
+    Font(R.font.liberation_sans_regular, FontWeight.W400, FontStyle.Normal),
+    Font(R.font.liberation_sans_bold, FontWeight.W700, FontStyle.Normal)
 )
 
 // =========================================================================

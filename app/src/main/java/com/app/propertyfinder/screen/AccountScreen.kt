@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -90,6 +91,7 @@ import com.app.propertyfinder.ui.components.AppTextBold
 import com.app.propertyfinder.ui.components.AppTextMedium
 import com.app.propertyfinder.ui.components.AppTextRegular
 import com.app.propertyfinder.ui.components.AppTextSemiBold
+import com.app.propertyfinder.ui.components.PrimaryRoundButton
 import com.app.propertyfinder.ui.theme.Background
 import com.app.propertyfinder.ui.theme.FocusBorderColor
 import com.app.propertyfinder.ui.theme.MolumulkBorderDivider
@@ -929,62 +931,7 @@ fun SettingsItem(position: String,icon: Int, text: String, value: String? = null
 
 @Composable
 fun AccountBottomNavigationBar(navController: NavHostController) {
-    // NEW: Clean white native bottom bar with top hairline divider and standard 64dp height
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White)
-            .navigationBarsPadding()
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MolumulkBorderDivider)
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = MolumulkDimens.BottomNavHeight)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Search Item
-            BottomNavItem(
-                modifier = Modifier.weight(1f),
-                iconRes = R.drawable.search,
-                label = stringResource(R.string.search),
-                isSelected = false,
-                onClick = {
-                    navController.navigate(Route.Home.route) { launchSingleTop = true }
-                }
-            )
-            val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
-            if (loginType == Constants.LOGIN_USER) {
-                // Saved Item
-                BottomNavItem(
-                    modifier = Modifier.weight(1f),
-                    iconRes = R.drawable.heart,
-                    label = stringResource(R.string.saved),
-                    isSelected = false,
-                    onClick = {
-                        navController.navigate(Route.Saved.route) { launchSingleTop = true }
-                    }
-                )
-            }
-
-            // Account Item (Selected)
-            BottomNavItem(
-                modifier = Modifier.weight(1f),
-                iconRes = R.drawable.account,
-                label = stringResource(R.string.account),
-                isSelected = true,
-                onClick = { }
-            )
-        }
-    }
+    BottomNavigationBar(navController, selectedTab = MainBottomTab.Account)
 }
 
 
@@ -1039,9 +986,14 @@ fun CountryBottomSheet(
     sheetState: SheetState,
     selectedOption: String,
     onOptionSelected: (String) -> Unit,
-    countries: List<countries>
+    countries: List<countries>,
+    title: String = "Select Country",
+    searchPlaceholder: String = "Search country",
+    confirmSelection: Boolean = false
 ) {
     var searchText by remember { mutableStateOf("") }
+    var pendingSelection by remember(selectedOption) { mutableStateOf(selectedOption) }
+    val activeSelection = if (confirmSelection) pendingSelection else selectedOption
     val filteredCountries = remember(countries, searchText) {
         if (searchText.isBlank()) {
             countries
@@ -1065,7 +1017,7 @@ fun CountryBottomSheet(
                 .padding(bottom = 8.dp)
         ) {
             AppTextBold(
-                text = "Select Country",
+                text = title,
                 fontSize = 18.sp,
                 modifier = Modifier.padding(16.dp).align(Alignment.CenterHorizontally)
             )
@@ -1073,7 +1025,7 @@ fun CountryBottomSheet(
             OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },
-                placeholder = { Text("Search country") },
+                placeholder = { Text(searchPlaceholder) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1094,17 +1046,54 @@ fun CountryBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(bottom = 50.dp)
+                contentPadding = PaddingValues(bottom = if (confirmSelection) 8.dp else 50.dp)
             ) {
                 items(filteredCountries) { country ->
                     val countryName = country.name.orEmpty()
                     BottomSheetOptionItem(
                         text = countryName,
-                        isSelected = selectedOption == countryName,
-                        onClick = { onOptionSelected(countryName) },
+                        isSelected = activeSelection == countryName,
+                        onClick = {
+                            if (confirmSelection) {
+                                pendingSelection = countryName
+                            } else {
+                                onOptionSelected(countryName)
+                            }
+                        },
                         isCentered = false,
-                        flagUrl = country.flag
+                        flagUrl = country.flag,
+                        softSelection = confirmSelection
                     )
+                }
+            }
+
+            if (confirmSelection) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppTextMedium(
+                        text = stringResource(R.string.clear),
+                        color = MolumulkMutedSlate,
+                        fontSize = 14.sp,
+                        modifier = Modifier.clickable(enabled = pendingSelection.isNotBlank()) {
+                            pendingSelection = ""
+                        }
+                    )
+                }
+
+                PrimaryRoundButton(
+                    text = stringResource(R.string.apply),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    containerColor = MolumulkPrimaryCoralRed,
+                    cornerRadius = MolumulkDimens.PrimaryCtaRadius,
+                    enabled = pendingSelection.isNotBlank()
+                ) {
+                    onOptionSelected(pendingSelection)
                 }
             }
         }
@@ -1144,12 +1133,24 @@ fun BottomSheetOptionItem(
     onClick: () -> Unit,
     isCentered: Boolean = false,
     flagResId: Int? = null,
-    flagUrl: String? = null
+    flagUrl: String? = null,
+    softSelection: Boolean = false
 ) {
+    val backgroundColor = when {
+        isSelected && softSelection -> MolumulkLightCoralTint
+        isSelected -> TextPrimary
+        else -> Color(0xFFF5F5F5)
+    }
+    val textColor = when {
+        isSelected && softSelection -> MolumulkPrimaryCoralRed
+        isSelected -> Color.White
+        else -> Color.Black
+    }
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius),
-        color = if (isSelected) TextPrimary else Color(0xFFF5F5F5),
+        color = backgroundColor,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -1165,26 +1166,41 @@ fun BottomSheetOptionItem(
             AppTextBold(
                 text = text, 
                 fontSize = 16.sp, 
-                color = if (isSelected) Color.White else Color.Black
+                color = textColor
             )
-            
-            if (!flagUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = flagUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape),
-                    contentScale = ContentScale.Crop
-                )
-            } else if (flagResId != null) {
-                AppImage(
-                    resId = flagResId,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape),
-                    contentScale = ContentScale.Crop
-                )
+
+            if (!isCentered) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!flagUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = flagUrl,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else if (flagResId != null) {
+                        AppImage(
+                            resId = flagResId,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+
+                    if (isSelected && softSelection) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = MolumulkPrimaryCoralRed,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .size(20.dp)
+                        )
+                    }
+                }
             }
         }
     }

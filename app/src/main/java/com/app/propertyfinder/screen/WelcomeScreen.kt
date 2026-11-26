@@ -196,7 +196,7 @@ fun WelcomeScreen(navController: NavController) {
                             PrefUtils.save(Constants.TAG_LOGIN, Constants.SKIP_USER)
                             PrefUtils.save(Constants.TAG_ACCESS_TOKEN, "")
                             PrefUtils.save(Constants.TAG_REFRESH_TOKEN, "")
-                            navController.navigate(Route.Home.route) {
+                            navController.navigate(Route.HomeLanding.route) {
                                 popUpTo(Route.Welcome.route) { inclusive = true }
                             }
                         }

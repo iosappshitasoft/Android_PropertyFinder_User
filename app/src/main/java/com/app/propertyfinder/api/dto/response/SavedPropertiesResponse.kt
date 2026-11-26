@@ -39,7 +39,7 @@ data class SavedPropertyListItem(
     @SerializedName("amenities")
     val amenities: List<SavedPropertyAmenity> = emptyList(),
     @SerializedName("price")
-    val price: Int? = null,
+    val price: Long? = null,
     @SerializedName("serviceCharges")
     val serviceCharges: Int? = null,
     @SerializedName("currency")
@@ -121,7 +121,7 @@ data class SavedPropertyListItem(
             bathrooms = bathrooms,
             area = area,
             amenities = amenities.map { it.toPropertyAmenity() },
-            price = price?.toLong(),
+            price = price,
             serviceCharges = serviceCharges,
             currency = currency,
             images = images,

@@ -263,9 +263,9 @@ data class PropertyLanguage(
 
 data class RentPricing(
     @SerializedName("monthly")
-    val monthly: Int? = null,
+    val monthly: Long? = null,
     @SerializedName("yearly")
-    val yearly: Int? = null
+    val yearly: Long? = null
 )
 
 data class RegulatoryInformation(

@@ -161,7 +161,7 @@ fun SplashScreen(navController: NavController) {
                             response.body.data?.hasUnreadNotifications ?: false
                         )
                         val bearerToken = "Bearer ${TokenManager.accessToken}"
-                        navController.navigate(Route.Home.route) {
+                        navController.navigate(Route.HomeLanding.route) {
                             popUpTo(Route.Splash.route) { inclusive = true }
                         }
                     }
@@ -196,7 +196,7 @@ fun SplashScreen(navController: NavController) {
                                                     )
                                                 )
                                             }
-                                        navController.navigate(Route.Home.route) {
+                                        navController.navigate(Route.HomeLanding.route) {
                                             popUpTo(Route.Splash.route) { inclusive = true }
                                         }
                                     }
@@ -216,7 +216,7 @@ fun SplashScreen(navController: NavController) {
                 }
             }
         } else if (loginType == Constants.SKIP_USER) {
-            navController.navigate(Route.Home.route) {
+            navController.navigate(Route.HomeLanding.route) {
                 popUpTo(Route.Splash.route) { inclusive = true }
             }
         } else {
@@ -367,7 +367,7 @@ fun SplashScreen(navController: NavController) {
                             Constants.TAG_HAS_UNREAD_NOTIFICATIONS,
                             response.body.data?.hasUnreadNotifications ?: false
                         )
-                        navController.navigate(Route.Home.route) {
+                        navController.navigate(Route.HomeLanding.route) {
                             popUpTo(Route.Splash.route) { inclusive = true }
                         }
                     }
@@ -402,7 +402,7 @@ fun SplashScreen(navController: NavController) {
                                                     )
                                                 )
                                             }
-                                        navController.navigate(Route.Home.route) {
+                                        navController.navigate(Route.HomeLanding.route) {
                                             popUpTo(Route.Splash.route) { inclusive = true }
                                         }
                                     }
@@ -423,7 +423,7 @@ fun SplashScreen(navController: NavController) {
                 }
             }
         } else if (loginType == Constants.SKIP_USER) {
-            navController.navigate(Route.Home.route) {
+            navController.navigate(Route.HomeLanding.route) {
                 popUpTo(Route.Splash.route) { inclusive = true }
             }
         } else {

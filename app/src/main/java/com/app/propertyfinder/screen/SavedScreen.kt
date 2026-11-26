@@ -217,6 +217,7 @@ fun SavedScreen(navController: NavHostController) {
             }
         )) {
             if (isSavedMainView) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize().background(MolumulkOffWhite)) {
                     SavedScreenSearchBar(
                         searchText = searchText,
@@ -317,6 +318,15 @@ fun SavedScreen(navController: NavHostController) {
                         }
                     } // end PullToRefreshBox
                 }
+
+                Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) {
+                    SavedScreenFloatingButtons(
+                        onMapViewClick = {
+                            isSavedMainView = false
+                        }
+                    )
+                }
+                }
             }
             else {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -348,15 +358,6 @@ fun SavedScreen(navController: NavHostController) {
                         )
                     }
                 }
-            }
-
-            // Floating Buttons
-            Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) {
-                SavedScreenFloatingButtons(
-                    onMapViewClick = {
-                        isSavedMainView = false
-                    }
-                )
             }
 
             if (showRentBottomSheet) {
@@ -642,61 +643,7 @@ fun SavedScreenSearchBar(
 
 @Composable
 fun SavedBottomNavigationBar(navController: NavHostController) {
-    // NEW: Clean white native bottom bar with top hairline divider and standard 64dp height
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White)
-            .navigationBarsPadding()
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MolumulkBorderDivider)
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = MolumulkDimens.BottomNavHeight)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Search Item (Unselected)
-            BottomNavItem(
-                modifier = Modifier.weight(1f),
-                iconRes = R.drawable.search,
-                label = stringResource(R.string.search),
-                isSelected = false,
-                onClick = {
-                    navController.navigate(Route.Home.route) { launchSingleTop = true }
-                }
-            )
-            val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
-            if (loginType == Constants.LOGIN_USER) {
-                // Saved Item (Selected)
-                BottomNavItem(
-                    modifier = Modifier.weight(1f),
-                    iconRes = R.drawable.heart,
-                    label = stringResource(R.string.saved),
-                    isSelected = true,
-                    onClick = { }
-                )
-            }
-            // Account Item (Unselected)
-            BottomNavItem(
-                modifier = Modifier.weight(1f),
-                iconRes = R.drawable.account,
-                label = stringResource(R.string.account),
-                isSelected = false,
-                onClick = {
-                    navController.navigate(Route.Account.route) { launchSingleTop = true }
-                }
-            )
-        }
-    }
+    BottomNavigationBar(navController, selectedTab = MainBottomTab.Saved)
 }
 
 @Composable

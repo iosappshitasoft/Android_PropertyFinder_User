@@ -342,10 +342,10 @@ data class PropertyFeatured(
 
 data class PropertyRentPricing(
     @SerializedName("yearly")
-    val yearly: Int? = null,
+    val yearly: Long? = null,
 
     @SerializedName("monthly")
-    val monthly: Int? = null
+    val monthly: Long? = null
 )
 
 data class PropertyPagination(

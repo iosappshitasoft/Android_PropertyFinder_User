@@ -3,9 +3,10 @@ package com.app.propertyfinder.googlemap_helper
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.view.LayoutInflater
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.view.View
-import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.app.propertyfinder.R
 import com.google.android.gms.maps.GoogleMap
@@ -21,24 +22,35 @@ class PropertyRenderer(private val context: Context, map: GoogleMap,
     clusterManager: ClusterManager<PropertyClusterItem>
 ) : DefaultClusterRenderer<PropertyClusterItem>(context, map, clusterManager) {
 
-    override fun onBeforeClusterItemRendered(item: PropertyClusterItem, markerOptions: MarkerOptions) {
+    // Built on the main thread when the map is created. Reusing it avoids
+    // creating the pin bitmap from the cluster renderer's background thread.
+    private val itemIcon = bitmapDescriptorFromVector(context, R.drawable.ic_map_marker, 100, 130)
 
-        val icon = bitmapDescriptorFromVector(context, R.drawable.ic_map_marker,100,130)
-        markerOptions.icon(icon).title(item.title)
+    override fun onBeforeClusterItemRendered(item: PropertyClusterItem, markerOptions: MarkerOptions) {
+        markerOptions.icon(itemIcon).title(item.title)
     }
 
-
     override fun onBeforeClusterRendered(cluster: Cluster<PropertyClusterItem>, markerOptions: MarkerOptions) {
-        val view = LayoutInflater.from(context).inflate(R.layout.custom_cluster_layout, null)
-        val textView = view.findViewById<TextView>(R.id.cluster_text)
+        markerOptions.icon(clusterIcon(formatClusterCount(cluster.size)))
+    }
 
-        textView.text = formatClusterCount(cluster.size)
-
-        textView.setBackgroundResource(R.drawable.cluster_circle_bg)
-
-        val icon = createBitmapFromView(view)
-
-        markerOptions.icon(BitmapDescriptorFactory.fromBitmap(icon))
+    private fun clusterIcon(text: String): BitmapDescriptor {
+        val size = 128
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ContextCompat.getColor(context, R.color.splash_primary)
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, fill)
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = 42f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val baseline = size / 2f - (label.descent() + label.ascent()) / 2f
+        canvas.drawText(text, size / 2f, baseline, label)
+        return BitmapDescriptorFactory.fromBitmap(bitmap)
     }
 
     override fun shouldRenderAsCluster(cluster: Cluster<PropertyClusterItem>): Boolean {
