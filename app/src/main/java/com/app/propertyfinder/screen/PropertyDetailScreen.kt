@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -50,10 +52,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +74,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
@@ -92,6 +98,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.app.propertyfinder.R
 import com.app.propertyfinder.api.TokenManager
+import com.app.propertyfinder.api.dto.response.formatFurnishedStatus
 import com.app.propertyfinder.api.dto.response.NearbyPlaces
 import com.app.propertyfinder.api.dto.response.PriceInsightsChartSeries
 import com.app.propertyfinder.api.dto.response.PriceInsightsResponse
@@ -141,6 +148,7 @@ import com.app.propertyfinder.utils.openUrlInChromeOrDefault
 import com.app.propertyfinder.utils.rememberSnackbarManager
 import com.app.propertyfinder.utils.resolveCdnOrAbsoluteMediaUrl
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal val PropertyDetailPageBackground = Color(0xFFF1F5F9)
@@ -150,15 +158,64 @@ internal val DetailMiddleLineHeight = LineHeightStyle(
     trim = LineHeightStyle.Trim.None
 )
 
+internal data class DetailSectionTab(
+    val id: String,
+    val label: String
+)
+
+@Composable
+internal fun PropertyDetailSectionTabBar(
+    tabs: List<DetailSectionTab>,
+    selectedId: String,
+    listState: LazyListState,
+    onTabClick: (String) -> Unit
+) {
+    val selectedIndex = tabs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    LaunchedEffect(selectedId, tabs.size) {
+        if (tabs.isNotEmpty() && selectedIndex in tabs.indices) {
+            listState.animateScrollToItem(selectedIndex)
+        }
+    }
+    Column(modifier = Modifier.fillMaxWidth().background(Color.White)) {
+        LazyRow(
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items(tabs, key = { it.id }) { tab ->
+                val selected = tab.id == selectedId
+                Text(
+                    text = tab.label,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (selected) Color(0xFFFFE4E6) else Color.Transparent)
+                        .clickable { onTabClick(tab.id) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = if (selected) MolumulkPrimaryCoralRed else Color(0xFF1B0078),
+                    fontFamily = LiberationSans,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFF0F0F0))
+    }
+}
+
 @Composable
 internal fun DetailSectionHeading(
     text: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    color: Color = Color(0xFF1B0078)
 ) {
     Text(
         text = text,
         modifier = modifier,
-        color = Color(0xFF1B0078),
+        color = color,
         fontFamily = LiberationSans,
         fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
@@ -379,6 +436,59 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
         else -> "${amenities.size}+ Amenities"
     }
 
+    val displayAmenitiesList: List<String> = if (amenities.isNotEmpty()) {
+        amenities.mapNotNull { it.name }.filter { it.isNotBlank() }
+    } else if (propertyFeatures.isNotEmpty()) {
+        propertyFeatures
+    } else {
+        listOf("Balcony", "Parking", "Elevator", "Security", "Air Conditioning", "Furnished", "City View")
+    }
+    val detailListState = rememberLazyListState()
+    val sectionTabListState = rememberLazyListState()
+    val detailScrollScope = rememberCoroutineScope()
+    val sectionAnchors = remember { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
+    var detailHeaderHeightPx by remember { mutableStateOf(0) }
+    val builtSectionAnchors = mutableListOf<Pair<String, Int>>()
+    var detailItemCursor = 0
+    fun trackDetailItem(sectionId: String? = null, count: Int = 1) {
+        if (!sectionId.isNullOrBlank()) builtSectionAnchors += sectionId to detailItemCursor
+        detailItemCursor += count
+    }
+    val showSectionTabs by remember {
+        derivedStateOf { detailListState.firstVisibleItemIndex > 0 }
+    }
+    val activeSectionId by remember {
+        derivedStateOf {
+            val anchorLine = if (showSectionTabs) detailHeaderHeightPx + 24 else 0
+            val visibleItems = detailListState.layoutInfo.visibleItemsInfo
+            val currentIndex = visibleItems.lastOrNull { it.offset <= anchorLine }?.index
+                ?: detailListState.firstVisibleItemIndex
+            sectionAnchors.value.lastOrNull { it.second <= currentIndex }?.first ?: "gallery"
+        }
+    }
+    val sectionTabs = listOfNotNull(
+        DetailSectionTab("gallery", "Gallery"),
+        DetailSectionTab("details", "Property details"),
+        DetailSectionTab("description", "Description"),
+        if (displayAmenitiesList.isNotEmpty()) DetailSectionTab("amenities", "Amenities") else null,
+        DetailSectionTab("around", "Around this property"),
+        DetailSectionTab("tour", "360 View"),
+        DetailSectionTab("similar", "Similar transactions"),
+        DetailSectionTab("trends", "Price & Trends"),
+        if (propertyDetails != null) DetailSectionTab("location", "Property Location") else null,
+        if (propertyDetails != null) DetailSectionTab("provided", "Provided by") else null,
+        if (propertyDetails != null) DetailSectionTab("regulatory", "Regulatory Information") else null,
+        DetailSectionTab("rent", "Rent Vs Buy Calculator"),
+        DetailSectionTab("report", "Report this listing")
+    )
+    fun scrollToDetailSection(sectionId: String) {
+        val index = sectionAnchors.value.firstOrNull { it.first == sectionId }?.second ?: return
+        detailScrollScope.launch {
+            val offset = if (sectionId == "gallery") 0 else -detailHeaderHeightPx
+            detailListState.animateScrollToItem(index, scrollOffset = offset)
+        }
+    }
+
     if (propertyDetailsState.isLoading){
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)),
             contentAlignment = Alignment.Center) {
@@ -389,11 +499,16 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
     if (createInquiryState.isLoading){
         AppLoadingDialog()
     }
-    Column(modifier = Modifier.fillMaxSize().background(PropertyDetailPageBackground)) {
+    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = detailListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
                 // 1) Horizontal Media Carousel (Images + Video one after another)
-                item {
+                trackDetailItem("gallery")
+                item(key = "gallery") {
                     val mediaHeight = 280.dp + systemBarsHeight
                     Box(
                         modifier = Modifier
@@ -611,28 +726,25 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                             }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(sheetTopRadius)
-                                .clip(RoundedCornerShape(topStart = sheetTopRadius, topEnd = sheetTopRadius))
-                                .background(PropertyDetailPageBackground)
-                        )
-
                     }
                 }
 
                 // 2) Price on top, Report and View on Map buttons, Title, Location, Stats
-                item {
+                trackDetailItem("details")
+                item(key = "details") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset(y = (-12).dp)
-                            .background(PropertyDetailPageBackground)
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 4.dp)
+                            .offset(y = (-24).dp)
+                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                            .background(Color.White)
                     ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 4.dp)
+                        ) {
                         // Price on top, Report and View on Map on right
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -735,8 +847,15 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                             }
                         }
 
-                        AppSpacerV(16)
-
+                        AppSpacerV(12)
+                        }
+                        SectionPortionDivider()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 12.dp, bottom = 8.dp)
+                        ) {
                         val propType = propertyDetails?.propertyType?.name
                             ?.takeIf { it.isNotBlank() }
                             ?: propertyFeatures.firstOrNull {
@@ -744,72 +863,36 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                             }?.removePrefix("It's a ")?.trim()
                             ?: "Apartment"
 
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-
-                            // Top divider
-                            HorizontalDivider(
-                                thickness = 0.8.dp,
-                                color = Color(0xFFF0F0F0)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            DetailSectionHeading(
+                                text = "Property details",
+                                color = Color(0xFF1A144B)
                             )
+                            AppSpacerV(6)
 
                             val statAreaText = propertyDetails?.area?.sqm?.takeIf { it > 0 }?.let { "$it m²" }
                                 ?: propertyDetails?.area?.sqft?.takeIf { it > 0 }?.let { "$it sqft" }
                                 ?: "-"
+                            val bedroomText = propertyDetails?.bedrooms?.let {
+                                if (it == 0) "Studio" else it.toString()
+                            } ?: "-"
+                            val bathroomText = propertyDetails?.bathrooms?.toString() ?: "-"
+                            val furnishedText = formatFurnishedStatus(propertyDetails?.furnishedStatus)
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(PropertyDetailPageBackground)
-                                    .padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-
-                                PropertyStatItem(
-                                    modifier = Modifier.weight(0.8f),
-                                    iconRes = R.drawable.beds_new,
-                                    iconSize = 16.dp,
-                                    value = propertyDetails?.bedrooms?.let { if (it == 0) "Studio" else it.toString() } ?: "-",
-                                    label = "Beds"
-                                )
-
-                                PropertyStatDivider(modifier = Modifier.padding(horizontal = 6.dp))
-
-                                PropertyStatItem(
-                                    modifier = Modifier.weight(0.9f),
-                                    iconRes = R.drawable.figmabath,
-                                    iconSize = 16.dp,
-                                    value = propertyDetails?.bathrooms?.toString() ?: "-",
-                                    label = "Baths"
-                                )
-
-                                PropertyStatDivider(modifier = Modifier.padding(horizontal = 6.dp))
-
-                                PropertyStatItem(
-                                    modifier = Modifier.weight(0.9f),
-                                    iconRes = R.drawable.figmasquare,
-                                    iconSize = 16.dp,
-                                    value = statAreaText,
-                                    label = "Area"
-                                )
-
-                                PropertyStatDivider(modifier = Modifier.padding(horizontal = 10.dp))
-
-                                PropertyStatItem(
-                                    modifier = Modifier.weight(1.8f),
-                                    iconRes = R.drawable.figmaapartment_new,
-                                    iconSize = 16.dp,
-                                    value = propType,
-                                    label = "Property type"
+                            val detailRows = listOf(
+                                Triple(R.drawable.figmaapartment_new, "Property Type", propType),
+                                Triple(R.drawable.beds_new, "Bedrooms", bedroomText),
+                                Triple(R.drawable.figmabath, "Bathrooms", bathroomText),
+                                Triple(R.drawable.figmasquare, "Property Size", statAreaText),
+                                Triple(R.drawable.ic_furnishing, "Furnishings", furnishedText)
+                            )
+                            detailRows.forEach { (icon, label, value) ->
+                                PropertyDetailSpecRow(
+                                    iconRes = icon,
+                                    label = label,
+                                    value = value
                                 )
                             }
-
-                            // Bottom divider
-                            HorizontalDivider(
-                                thickness = 0.8.dp,
-                                color = Color(0xFFF0F0F0)
-                            )
                         }
 
 /*
@@ -980,57 +1063,65 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                             }
                         }*/
 
-                        AppSpacerV(20)
-
-                        // Description Section
-                        DetailSectionHeading(text = "Description")
-                        AppSpacerV(6)
-
-                        val descriptionRaw = propertyDetails?.description?.takeIf { it.isNotBlank() }
-                            ?: "A modern, spacious 2-bedroom apartment in a new residential complex. High-quality finishes, bright rooms and a great location close to schools, shops and public transport."
-                        Text(
-                            text = descriptionRaw,
-                            color = TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Normal,
-                            fontFamily = AppFontFamily,
-                            lineHeight = 20.sp,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
                         AppSpacerV(4)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                navController.navigate(Route.ProjectDetails.createPropertyRoute(propertyId))
-                            }
+                        }
+                        SectionPortionDivider()
+                    }
+                }
+
+                trackDetailItem("description")
+                item(key = "description") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 12.dp, bottom = 12.dp)
                         ) {
+                            DetailSectionHeading(text = "Description")
+                            AppSpacerV(6)
+
+                            val descriptionRaw = propertyDetails?.description?.takeIf { it.isNotBlank() }
+                                ?: "A modern, spacious 2-bedroom apartment in a new residential complex. High-quality finishes, bright rooms and a great location close to schools, shops and public transport."
                             Text(
-                                text = "Read more",
-                                color = Color(0xFF2563EB),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                fontFamily = AppFontFamily
+                                text = descriptionRaw,
+                                color = TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Normal,
+                                fontFamily = AppFontFamily,
+                                lineHeight = 20.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            AppSpacerH(4)
-                            AppImage(
-                                resId = R.drawable.ic_chevron_down,
-                                modifier = Modifier.size(10.dp)
+                            AppSpacerV(12)
+                            PrimaryRoundButton(
+                                text = "See full description",
+                                onClick = {
+                                    navController.navigate(Route.ProjectDetails.createPropertyRoute(propertyId))
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                containerColor = MolumulkPrimaryCoralRed,
+                                cornerRadius = MolumulkDimens.PrimaryCtaRadius
                             )
                         }
+                        SectionPortionDivider()
+                    }
+                }
 
-                        AppSpacerV(10)
-
-                        // Amenities Pill Section (screenshot design)
-                        val displayAmenitiesList: List<String> = if (amenities.isNotEmpty()) {
-                            amenities.mapNotNull { it.name }.filter { it.isNotBlank() }
-                        } else if (propertyFeatures.isNotEmpty()) {
-                            propertyFeatures
-                        } else {
-                            listOf("Balcony", "Parking", "Elevator", "Security", "Air Conditioning", "Furnished", "City View")
-                        }
-
-                        if (displayAmenitiesList.isNotEmpty()) {
+                if (displayAmenitiesList.isNotEmpty()) {
+                    trackDetailItem("amenities")
+                    item(key = "amenities") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.White)
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 7.dp)
+                        ) {
                             DetailSectionHeading(text = "Amenities")
                             AppSpacerV(10)
                             FlowRow(
@@ -1062,16 +1153,18 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                 }
 
                 // Full width divider
+                trackDetailItem()
                 item {
-                    Column(modifier = Modifier.background(PropertyDetailPageBackground)) {
+                    Column(modifier = Modifier.background(Color.White)) {
                         AppSpacerV(5)
-                        AppDivider()
+                        SectionPortionDivider()
                         AppSpacerV(25)  }
                 }
 
                 // Around this property section
-                item {
-                    Column(modifier = Modifier.fillMaxWidth().background(PropertyDetailPageBackground).padding(horizontal = 20.dp)) {
+                trackDetailItem("around")
+                item(key = "around") {
+                    Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp)) {
                        // AppTextMedium(fontSize = 20.sp, text = "Around this property")
                         DetailSectionHeading(text = "Around this property")
                         // Horizontal scroll view with white background containers
@@ -1100,14 +1193,15 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                 }
 
                 // 360 view container - 230dp height with 10dp radius
-                item {
+                trackDetailItem("tour")
+                item(key = "tour") {
                     val onOpenVirtualTour = {
                         openUrlInChromeOrDefault(context, virtualTourUrl, "PropertyDetail")
                     }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(PropertyDetailPageBackground)
+                            .background(Color.White)
                             .padding(horizontal = 20.dp, vertical = 8.dp)
                             .height(230.dp)
                             .clip(RoundedCornerShape(10.dp))
@@ -1156,15 +1250,17 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                 }
 
 
+                trackDetailItem()
                 item {
-                    Column(modifier = Modifier.background(PropertyDetailPageBackground)) {
+                    Column(modifier = Modifier.background(Color.White)) {
                         AppSpacerV(25)
-                        AppDivider()
+                        SectionPortionDivider()
                         AppSpacerV(25)
                     }
                 }
-                item {
-                    Column(modifier = Modifier.fillMaxWidth().background(PropertyDetailPageBackground).padding(horizontal = 20.dp)) {
+                trackDetailItem("similar")
+                item(key = "similar") {
+                    Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp)) {
                         // Title and Sold dropdown in same row
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -1229,11 +1325,12 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                 }
 
                 if (transactions.isEmpty()) {
+                    trackDetailItem()
                     item {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(PropertyDetailPageBackground)
+                                .background(Color.White)
                                 .padding(horizontal = 20.dp, vertical = 20.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1241,8 +1338,9 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                         }
                     }
                 } else {
+                    trackDetailItem(count = transactions.take(3).size)
                     items(transactions.take(3)) { transaction ->
-                        Box(modifier = Modifier.background(PropertyDetailPageBackground).padding(horizontal = 20.dp, vertical = 5.dp)) {
+                        Box(modifier = Modifier.background(Color.White).padding(horizontal = 20.dp, vertical = 5.dp)) {
                             TransactionItem(
                                 propertyName = transaction.title.orEmpty(),
                                 location = transaction.subtitle.orEmpty(),
@@ -1255,8 +1353,9 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                     }
                 }
 
+                trackDetailItem()
                 item {
-                    Column(modifier = Modifier.fillMaxWidth().background(PropertyDetailPageBackground).padding(horizontal = 20.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp)) {
                         AppSpacerV(20)
 
                         // See all transaction primary button
@@ -1270,39 +1369,44 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                     }
                 }
 
-                item {
-                    Column(modifier = Modifier.background(PropertyDetailPageBackground)) {
+                trackDetailItem("trends")
+                item(key = "trends") {
+                    Column(modifier = Modifier.background(Color.White)) {
                         AppSpacerV(25)
-                        AppDivider()
+                        SectionPortionDivider()
                         AppSpacerV(25)
                         PriceTrendsSection(priceInsights, navController)
                         AppSpacerV(25)
-                        AppDivider()
+                        SectionPortionDivider()
                         AppSpacerV(25)
                     }
                 }
                 propertyDetails?.let { pd ->
-                    item {
-                        Column(modifier = Modifier.background(PropertyDetailPageBackground)) {
+                    trackDetailItem("location")
+                    item(key = "location") {
+                        Column(modifier = Modifier.background(Color.White)) {
                             PropertyLocationSection(mapLat, mapLng, navController, pd, relatedPriceRange)
                             AppSpacerV(25)
-                            AppDivider()
+                            SectionPortionDivider()
                             AppSpacerV(25)
                         }
                     }
-                    item {
+                    trackDetailItem("provided")
+                    item(key = "provided") {
                         AgentSection(pd, navController)
                     }
                 }
+                trackDetailItem()
                 item {
-                    Column (modifier = Modifier.background(PropertyDetailPageBackground)){
+                    Column (modifier = Modifier.background(Color.White)){
                         AppSpacerV(25)
-                        AppDivider()
+                        SectionPortionDivider()
                         AppSpacerV(25)
                     }
                 }
                 // Regulatory Information Section
-                item {
+                trackDetailItem(if (propertyDetails != null) "regulatory" else null)
+                item(key = "regulatory") {
                     propertyDetails?.let { p ->
                         val regulatoryInfo = p.regulatoryInformation
                         val reference = when {
@@ -1326,19 +1430,21 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                     }
                 }
 
+                trackDetailItem()
                 item {
-                    Column (modifier = Modifier.background(PropertyDetailPageBackground)){
+                    Column (modifier = Modifier.background(Color.White)){
                         AppSpacerV(25)
-                        AppDivider()
+                        SectionPortionDivider()
                         AppSpacerV(25)
                     }
                 }
 
                 // Property Image Section (between regulatory and reporting)
-                item {
+                trackDetailItem("rent")
+                item(key = "rent") {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth().background(PropertyDetailPageBackground).padding(horizontal = 20.dp)
+                            .fillMaxWidth().background(Color.White).padding(horizontal = 20.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 navController.navigate(Route.RentBuyCalculator.route)
@@ -1352,8 +1458,12 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                         )
                     }
                 }
-                // Report Listing Section
                 item {
+                    SectionPortionDivider()
+                }
+                // Report Listing Section
+                trackDetailItem("report")
+                item(key = "report") {
                     ReportListingSection(onReportClick = {
                         val propertyId = propertyDetailsState.data?.data?.property?.id
                         navController.currentBackStackEntry
@@ -1373,12 +1483,25 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                 }
             }
 
-            // Top Navigation Bar: Back button on top-left, Heart and Share on top-right over media
-            Row(
+            SideEffect {
+                sectionAnchors.value = builtSectionAnchors.toList()
+            }
+
+            // Top Navigation Bar: Back button on top-left, Heart and Share on top-right over media.
+            // The section tab bar stays hidden on the gallery and appears once the page scrolls.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
+                    .background(if (showSectionTabs) Color.White else Color.Transparent)
                     .statusBarsPadding()
+                    .onGloballyPositioned { coordinates ->
+                        detailHeaderHeightPx = coordinates.size.height
+                    }
+            ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -1489,6 +1612,15 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                     }
                 }
             }
+            if (showSectionTabs) {
+                PropertyDetailSectionTabBar(
+                    tabs = sectionTabs,
+                    selectedId = activeSectionId,
+                    listState = sectionTabListState,
+                    onTabClick = { sectionId -> scrollToDetailSection(sectionId) }
+                )
+            }
+            }
         }
 
        /* Column {
@@ -1506,25 +1638,116 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
             shadowElevation = 10.dp,
             border = BorderStroke(1.dp, Color(0xFFEEEEEE))
         ) {
+            val contactProperty = propertyDetailsState.data?.data?.property
+            val contactAgent = contactProperty?.agent
+            val contactAgentName = contactAgent?.fullName?.takeIf { it.isNotBlank() } ?: "Agent"
+            val contactAgencyName = contactProperty?.agency?.agencyName.orEmpty()
+            val responseLabel = contactAgent?.responseTime?.takeIf { it.isNotBlank() }?.let { raw ->
+                if (raw.contains("respond", ignoreCase = true)) raw else "Responds within $raw"
+            } ?: "Responds within 24 hours"
+            val agentImageBase = PrefUtils.getString(Constants.TAG_URL_AGENT_IMG, "").orEmpty()
+            val agentPhotoUrl = contactAgent?.profilePicture?.takeIf { it.isNotBlank() }?.let { agentImageBase + it }
+            val isSuperAgent = contactAgent?.agentType.equals("superagent", ignoreCase = true) ||
+                contactProperty?.isSuperagentListing == true
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 15.dp,
-                        bottom = 12.dp
+                        top = 10.dp,
+                        bottom = 10.dp
                     ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(modifier = Modifier.size(44.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(Color(0xFFF2F4F7)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (agentPhotoUrl.isNullOrBlank()) {
+                            AppImage(
+                                resId = R.drawable.baseline_account_circle_24,
+                                contentDescription = contactAgentName,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            SubcomposeAsyncImage(
+                                model = agentPhotoUrl,
+                                contentDescription = contactAgentName,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentScale = ContentScale.Crop,
+                                error = {
+                                    AppImage(
+                                        resId = R.drawable.baseline_account_circle_24,
+                                        contentDescription = contactAgentName,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    if (isSuperAgent) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .padding(1.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppImage(
+                                resId = R.drawable.ic_super_agent,
+                                contentDescription = "Super agent",
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = contactAgentName,
+                        color = Color(0xFF1A144B),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = AppFontFamily,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (contactAgencyName.isNotBlank()) {
+                        Text(
+                            text = contactAgencyName,
+                            color = Color(0xFF667085),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            fontFamily = AppFontFamily,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = responseLabel,
+                        color = Color(0xFF98A2B3),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        fontFamily = AppFontFamily,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 // Message button (Exact previous WhatsApp inquiry & URL logic)
-                Row(
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, Color(0xFFB8B0D3), RoundedCornerShape(12.dp))
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, Color(0xFFE4E7EC), RoundedCornerShape(12.dp))
                         .background(Color.White)
                         .clickable {
                             val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
@@ -1558,33 +1781,19 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                                 snackbarManager.showInfo("Sign up or log in to contact the agent")
                             }
                         },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    contentAlignment = Alignment.Center
                 ) {
                     AppImage(
                         resId = R.drawable.whatapp,
-                        modifier = Modifier.size(16.dp),
-                        tint = Color(0xFF1B0078)
-                    )
-                    AppSpacerH(8)
-                    Text(
-                        text = "WhatsApp",
-                        color = Color(0xFF1B0078),
-                        fontFamily = LiberationSans,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        lineHeight = 21.sp,
-                        letterSpacing = 0.sp,
-                        textAlign = TextAlign.Center,
-                        style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+                        modifier = Modifier.size(22.dp),
+                        tint = Color(0xFF25D366)
                     )
                 }
 
                 // Call button (Exact previous call inquiry & dialer logic)
-                Row(
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
+                        .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MolumulkPrimaryCoralRed)
                         .clickable {
@@ -1616,24 +1825,11 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                                 snackbarManager.showInfo("Sign up or log in to contact the agent")
                             }
                         },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    contentAlignment = Alignment.Center
                 ) {
                     AppImage(
                         resId = R.drawable.new_call,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    AppSpacerH(8)
-                    Text(
-                        text = "Call",
-                        color = Color.White,
-                        fontFamily = LiberationSans,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        lineHeight = 21.sp,
-                        letterSpacing = 0.sp,
-                        textAlign = TextAlign.Center,
-                        style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -1646,8 +1842,8 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
 fun ReportListingSection(
     onReportClick: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth().background(PropertyDetailPageBackground)
-        .padding(horizontal = 20.dp, vertical = 24.dp),
+    Column(modifier = Modifier.fillMaxWidth().background(Color.White)
+        .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -1699,7 +1895,7 @@ fun RegulatoryInformationCard(
     listedTiming: String,
     qrBitmap: ImageBitmap?
 ) {
-    Column(modifier = Modifier.fillMaxWidth().background(PropertyDetailPageBackground).padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp)) {
 
         //AppTextMedium(fontSize = 20.sp, text = "Regulatory information")
         DetailSectionHeading(text = "Regulatory information")
@@ -1888,7 +2084,7 @@ private fun PropertyAmenitiesSection(
 
 @Composable
 fun AgentSection(propertyDetail: PropertyDetail, navController: NavHostController) {
-    Column(modifier = Modifier.fillMaxWidth().background(PropertyDetailPageBackground).padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp)) {
        // AppTextMedium(fontSize = 20.sp, text = "Provided by")
         DetailSectionHeading(text = "Provided by")
         AppSpacerV(15)
@@ -2102,7 +2298,7 @@ fun PriceTrendsSection(priceInsights: PriceInsightsResponse?, navController: Nav
 
     Column(
         modifier = Modifier
-            .fillMaxWidth().background(PropertyDetailPageBackground)
+            .fillMaxWidth().background(Color.White)
             .padding(horizontal = 20.dp)
     ) {
 
@@ -2494,7 +2690,7 @@ fun PropertyLocationSection(
         ?: propertyDetail.images.firstOrNull()?.url
     val locationCardImageUrl = primaryPropertyImage?.let { propertyImageBaseUrl + it }
 
-    Column(modifier = Modifier.fillMaxWidth().background(PropertyDetailPageBackground).padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp)) {
         // Title
         //AppTextMedium(fontSize = 20.sp, text = "Property Location")
         DetailSectionHeading(text = "Property Location")
@@ -2749,7 +2945,9 @@ fun TransactionItem(
             }
         }
 
-        AppSpacerV(20)
+        AppSpacerV(10)
+        SectionPortionDivider()
+        AppSpacerV(10)
 
         // Property details with grey background
         Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomEnd = 10.dp, bottomStart = 10.dp))
@@ -2807,8 +3005,15 @@ fun AroundPropertyItem(
     placeName: String = "The new town school",
     distanceText: String? = "2.5 km"
 ) {
-    Column(modifier = Modifier.width(270.dp).clip(RoundedCornerShape(10.dp))
-        .background(Color.White).clickable { }.padding(15.dp)) {
+    Column(
+        modifier = Modifier
+            .width(270.dp)
+            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White)
+            .clickable { }
+            .padding(15.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -2864,6 +3069,56 @@ fun openDialer(context: Context, phoneNumber: String?) {
     context.startActivity(intent)
 }
 
+
+@Composable
+internal fun SectionPortionDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(5.dp)
+            .background(PropertyDetailPageBackground)
+    )
+}
+
+@Composable
+internal fun PropertyDetailSpecRow(
+    iconRes: Int,
+    label: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppImage(
+            resId = iconRes,
+            contentDescription = label,
+            modifier = Modifier.size(18.dp)
+        )
+        AppSpacerH(10)
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            color = Color(0xFF1B0078),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = AppFontFamily,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            color = Color(0xFF1B0078),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = AppFontFamily,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
 
 @Composable
 fun PropertyStatItem(

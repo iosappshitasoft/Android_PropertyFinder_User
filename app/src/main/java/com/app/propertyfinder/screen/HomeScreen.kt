@@ -35,8 +35,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -44,16 +42,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -84,6 +78,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.app.propertyfinder.R
 import com.app.propertyfinder.api.dto.response.ListingType
+import com.app.propertyfinder.api.dto.response.PropertyListItem
 import com.app.propertyfinder.api.dto.response.PropertyType
 import com.app.propertyfinder.api.dto.response.amenities
 import com.app.propertyfinder.api.network.ApiResult
@@ -132,7 +127,6 @@ import com.google.maps.android.compose.rememberCameraPositionState
 
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -176,8 +170,6 @@ data class Property(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(navController: NavHostController = rememberNavController(), viewModel: PropertyViewModel) {
-    val topAppBarState = rememberTopAppBarState()
-    val topAppBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(topAppBarState)
     val context = LocalContext.current
     val view = LocalView.current
     val snackbarManager = rememberSnackbarManager()
@@ -211,7 +203,6 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
     var savedPropertyIds by remember { mutableStateOf(setOf<String>()) }
     var unsavedPropertyIds by remember { mutableStateOf(setOf<String>()) }
     val accessToken = remember { PrefUtils.getString(Constants.TAG_ACCESS_TOKEN, "") }
-    val hasUnreadNotifications = PrefUtils.getBoolean(Constants.TAG_HAS_UNREAD_NOTIFICATIONS, false)
     LaunchedEffect(Unit) {
         val refreshToken = PrefUtils.getString(Constants.TAG_REFRESH_TOKEN, "")
     }
@@ -440,48 +431,99 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
             AppLoadingDialog()
         }
     }
-    Scaffold(
-        modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-        topBar = {
-            if (isHomeMainView) {
-                TopAppBar(
-                    title = {
-                        AppTextBold(text = "Explore", fontSize = 24.sp, color = MolumulkCharcoal)
-                    },
-                    actions = {
-                        IconButton(onClick = { navController.navigate(Route.Notifications.route) }) {
-                            AppImage(
-                                if (hasUnreadNotifications) R.drawable.notification_icon else R.drawable.notifictionsetting,
-                                tint = MolumulkCharcoal,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        AppSpacerH(width = 4)
-                        Box(
-                            modifier = Modifier
-                                .padding(end = 16.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .border(1.dp, MolumulkBorderDivider, RoundedCornerShape(20.dp))
-                                .background(MolumulkOffWhite)
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                AppTextSemiBold(fontSize = 11.sp, text = "EN", color = MolumulkCharcoal)
-                                AppSpacerH(width = 3)
-                                AppImage(
-                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = MolumulkCharcoal,
-                                    modifier = Modifier.size(16.dp)
+    fun listingContactPhone(item: PropertyListItem): String {
+        return item.agent?.whatsappNumber?.takeIf { it.isNotBlank() }
+            ?: item.agent?.phoneNumber?.takeIf { it.isNotBlank() }
+            ?: item.agency?.whatsappNumber?.takeIf { it.isNotBlank() }
+            ?: item.agency?.phoneNumber?.takeIf { it.isNotBlank() }
+            ?: ""
+    }
+
+    fun resolveListingPhone(item: PropertyListItem, onPhone: (String) -> Unit) {
+        val propertyId = item.id.orEmpty()
+        if (propertyId.isBlank()) {
+            onPhone("")
+            return
+        }
+        viewModel.getPropertyDetails(propertyId) { result ->
+            val phone = if (result is ApiResult.Success) {
+                val property = result.body.data?.property
+                property?.agent?.phoneNumber?.takeIf { it.isNotBlank() }
+                    ?: property?.agency?.phoneNumber?.takeIf { it.isNotBlank() }
+                    ?: ""
+            } else {
+                ""
+            }
+            viewModel.clearPropertyDetailsState()
+            onPhone(phone)
+        }
+    }
+
+    fun contactListing(item: PropertyListItem, inquiryType: String) {
+        val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
+        if (loginType != Constants.LOGIN_USER) {
+            snackbarManager.showInfo("Sign up or log in to contact the agent")
+            return
+        }
+        val request = buildMap<String, Any> {
+            put("propertyId", item.id.orEmpty())
+            put("agentId", item.agent?.id.orEmpty())
+            put("inquiryType", inquiryType)
+            put("message", "I'm interested in viewing this property")
+        }
+        userViewModel.createInquiry(
+            token = TokenManager.accessToken,
+            request = request
+        ) { response ->
+            when (response) {
+                is ApiResult.Success -> {
+                    if (inquiryType == "whatsapp") {
+                        val whatsappUrl = response.body.data?.whatsappUrl
+                        if (!whatsappUrl.isNullOrBlank()) {
+                            openWhatsApp(context, whatsappUrl)
+                        } else {
+                            val fallback = listingContactPhone(item)
+                            if (fallback.isNotBlank()) {
+                                openWhatsApp(
+                                    context,
+                                    "https://wa.me/${fallback.filter { it.isDigit() }}"
                                 )
+                            } else {
+                                resolveListingPhone(item) { phone ->
+                                    if (phone.isNotBlank()) {
+                                        openWhatsApp(
+                                            context,
+                                            "https://wa.me/${phone.filter { it.isDigit() }}"
+                                        )
+                                    } else {
+                                        snackbarManager.showError("WhatsApp is not available for this property")
+                                    }
+                                }
                             }
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
-                    scrollBehavior = topAppBarScrollBehavior
-                )
+                    } else {
+                        val phone = listingContactPhone(item)
+                        if (phone.isNotBlank()) {
+                            openDialer(context, phone)
+                        } else {
+                            resolveListingPhone(item) { resolved ->
+                                if (resolved.isNotBlank()) {
+                                    openDialer(context, resolved)
+                                } else {
+                                    snackbarManager.showError("Phone number is not available")
+                                }
+                            }
+                        }
+                    }
+                    userViewModel.clearCreateInquiryState()
+                }
+                is ApiResult.Error -> snackbarManager.showError(response.message)
             }
-        },
+        }
+    }
+
+    Scaffold(
+        topBar = {},
         bottomBar = {
             BottomNavigationBar(navController, selectedTab = MainBottomTab.Search)
         },
@@ -524,6 +566,15 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                                 "Beds & Baths" -> showBedsAndBathsBottomSheet = true
                                 "Amenities" -> showAmenitiesBottomSheet = true
                             }
+                        },
+                        onMapClick = { isHomeMainView = false },
+                        onCreateAlertClick = {
+                            val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
+                            if (loginType == Constants.LOGIN_USER) {
+                                showCreateAlertDialog = true
+                            } else {
+                                snackbarManager.showInfo("Sign-up or log-in for create alert")
+                            }
                         }
                     )
                     PullToRefreshBox(
@@ -533,7 +584,7 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                             isRefreshing = true
                             refreshTrigger++
                         },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f),
                         indicator = {
                             PullToRefreshDefaults.Indicator(
                                 state = pullRefreshState,
@@ -636,6 +687,9 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                             HomePropertyItem(
                                 property,
                                 if (isNewProjectsCategory) "new_project" else "home",
+                                showAgentContact = !isNewProjectsCategory,
+                                onWhatsAppClick = { contactListing(it, "whatsapp") },
+                                onCallClick = { contactListing(it, "call") },
                                 onClick = { clickedId ->
                                     if (isNewProjectsCategory) {
                                         navController.navigate(
@@ -711,23 +765,6 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                         }
                     }
                     } // end PullToRefreshBox
-                }
-
-                Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) {
-                    HomeScreenFloatingButtons(
-                        "home",
-                        onCreateAlertClick = {
-                            val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
-                            if (loginType == Constants.LOGIN_USER) {
-                                showCreateAlertDialog = true
-                            } else{
-                                snackbarManager.showInfo("Sign-up or log-in for create alert")
-                            }
-                        },
-                        onMapViewClick = {
-                            isHomeMainView = false
-                        }
-                    )
                 }
 
                 if (propertyPaginationState.isFirstPageLoading && propertyPaginationState.items.isEmpty()) {
@@ -1140,12 +1177,14 @@ fun HomeScreenSearchBar(
     searchText: String = "",
     onSearchTextChange: (String) -> Unit = {},
     selectedFilterCount: Int = 0,
-    onFilterClick: () -> Unit = {}
+    onFilterClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+        .fillMaxWidth()
+        .padding(start = 16.dp, end = 16.dp)
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 6.dp),
+        modifier = modifier
+            .padding(bottom = 6.dp),
         shape = RoundedCornerShape(24.dp),
         color = Color(0xFFF3F4F6),
         shadowElevation = 0.dp
@@ -1260,17 +1299,45 @@ fun HomeScreenHeaderSection(
     selectedAmenityIds: Set<String>,
     selectedFilterCount: Int,
     onFilterClick: () -> Unit,
-    onChipClick: (String) -> Unit
+    onChipClick: (String) -> Unit,
+    onMapClick: (() -> Unit)? = null,
+    onCreateAlertClick: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White)
     ) {
-        HomeScreenSearchBar(
-            searchText = searchText,
-            onSearchTextChange = onSearchTextChange
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HomeScreenSearchBar(
+                searchText = searchText,
+                onSearchTextChange = onSearchTextChange,
+                modifier = Modifier.weight(1f)
+            )
+            if (onMapClick != null) {
+                AppSpacerH(10)
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 6.dp)
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MolumulkCharcoal)
+                        .clickable(onClick = onMapClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppImage(
+                        resId = R.drawable.ic_view_map_figma,
+                        contentDescription = "Map view",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
 
         Row(
             modifier = Modifier
@@ -1356,6 +1423,24 @@ fun HomeScreenHeaderSection(
                             )
                         )
                     }
+                }
+            }
+
+            if (onCreateAlertClick != null) {
+                AppSpacerH(8)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MolumulkPrimaryCoralRed)
+                        .clickable(onClick = onCreateAlertClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppImage(
+                        resId = R.drawable.create,
+                        contentDescription = "Create alert",
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }

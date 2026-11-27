@@ -120,6 +120,11 @@
     <string name="notification_settings">Notification settings</string>
     <string name="real_estate_resources">Real Estate Resources</string>
     <string name="find_an_agent">Find an agent</string>
+    <string name="browse_trusted_agents">Browse trusted agents</string>
+    <string name="explore_top_agencies">Explore top agencies</string>
+    <string name="discover_leading_builders">Discover leading builders</string>
+    <string name="estimate_monthly_payments">Estimate monthly payments</string>
+    <string name="manage_account">Manage account</string>
     <string name="find_companies">Find companies</string>
     <string name="transaction_in_dubai">Transaction in Dubai</string>
     <string name="find_developers">Find developers</string>
@@ -141,7 +146,7 @@
     <string name="houses">Houses</string>
     <string name="land">Land</string>
     <string name="commercial">Commercial</string>
-    <string name="short_term">Short-term</string>
+    <string name="warehouse">Warehouse</string>
 
     <!-- Edit Profile Strings -->
     <string name="personal_info">Personal Info</string>

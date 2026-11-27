@@ -182,8 +182,8 @@ fun HomeLandingScreen(
         HomePropertyCategory(R.string.houses, R.drawable.home_houses, Color(0xFFFDECEC), listingKey = "buy", propertyTypeKey = "villa"),
         HomePropertyCategory(R.string.new_projects, R.drawable.home_newproject, Color(0xFFF3E8FF), listingKey = "projects"),
         HomePropertyCategory(R.string.land, R.drawable.home_land, Color(0xFFE7F8EE), listingKey = "buy", propertyTypeKey = "residential_plot"),
-        HomePropertyCategory(R.string.commercial, R.drawable.home_commercial, Color(0xFFFFF1E6), listingKey = "buy", propertyTypeKey = "commercial_plot"),
-        HomePropertyCategory(R.string.short_term, R.drawable.home_shortterm, Color(0xFFE8F1FF), listingKey = "buy")
+        HomePropertyCategory(R.string.commercial, R.drawable.home_commercial, Color(0xFFFFF1E6), listingKey = "commercial_rent", propertyTypeKey = "commercial_plot"),
+        HomePropertyCategory(R.string.warehouse, R.drawable.home_warehouse, Color(0xFFE8F1FF), listingKey = "buy", propertyTypeKey = "warehouse")
     )
 
     var showPropertyTypeSheet by rememberSaveable { mutableStateOf(false) }
@@ -541,12 +541,27 @@ fun HomeLandingScreen(
     if (showPropertyTypeSheet) {
         PropertyTypeBottomSheet(
             propertyTypes = propertyTypes,
-            initialSelectedId = viewModel.filterState.value.selectedPropertyTypeId,
+            initialSelectedId = null,
             onDismiss = { showPropertyTypeSheet = false },
             onClear = {},
             onShowProperties = { selectedItem ->
                 showPropertyTypeSheet = false
-                openSearch(propertyTypeId = selectedItem?._id)
+                val propertyId = selectedItem?._id?.takeIf { it.isNotBlank() } ?: return@PropertyTypeBottomSheet
+                selectedDeal = "buy"
+                val listingTypes = viewModel.masterDataState.value.data?.data?.listingTypes.orEmpty()
+                val buyListingId = resolveListingId(listingTypes, "buy")
+                viewModel.resetFilterState(defaultListingTypeId = buyListingId)
+                viewModel.updateFilterState(
+                    selectedListingTypeId = buyListingId,
+                    locationQuery = "",
+                    selectedPropertyTypeId = propertyId,
+                    showCommercialOnly = false
+                )
+                keyboard?.hide()
+                navController.navigate(Route.Home.route) {
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
         )
     }
@@ -972,6 +987,20 @@ private fun resolveListingId(types: List<ListingType>, key: String): String? {
             val name = it.name.orEmpty()
             name.contains("buy", true) && !name.contains("commercial", true)
         } ?: types.firstOrNull { it.name.orEmpty().contains("buy", true) }
+            ?: types.firstOrNull {
+                val name = it.name.orEmpty()
+                val slug = it.slug.orEmpty()
+                val transaction = it.transaction.orEmpty()
+                val isSale = transaction.equals("sale", true) ||
+                    transaction.equals("buy", true) ||
+                    slug.contains("sale", true) ||
+                    name.contains("sale", true)
+                val isOther = name.contains("commercial", true) ||
+                    slug.contains("commercial", true) ||
+                    name.contains("project", true) ||
+                    slug.contains("project", true)
+                isSale && !isOther
+            }
         "projects" -> types.firstOrNull {
             it.name.orEmpty().contains("new project", true)
         }
@@ -1003,6 +1032,10 @@ private fun resolvePropertyTypeId(types: List<PropertyType>, key: String): Strin
             "commercial_plot" ->
                 slug.equals("commercial-plot", true) ||
                     (name.contains("commercial", true) && name.contains("plot", true))
+            "warehouse" ->
+                name.equals("warehouse", true) ||
+                    slug.equals("warehouse", true) ||
+                    slug.equals("warehouses", true)
             else -> name.contains(key, true) || slug.contains(key, true)
         }
     }?._id

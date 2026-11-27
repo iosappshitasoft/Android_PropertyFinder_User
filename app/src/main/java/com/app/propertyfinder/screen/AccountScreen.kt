@@ -29,12 +29,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -46,6 +49,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,7 +70,13 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -134,6 +144,7 @@ fun AccountScreen(navController: NavHostController) {
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val rateUsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showSettingsMenu by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showCountrySheet by remember { mutableStateOf(false) }
     var showMeasurementSheet by remember { mutableStateOf(false) }
@@ -210,9 +221,17 @@ fun AccountScreen(navController: NavHostController) {
     val userImage = userProfile?.profilePicture.orEmpty().ifBlank { "" }
 
 
+    CompositionLocalProvider(
+        LocalTextStyle provides LocalTextStyle.current.merge(
+            TextStyle(
+                fontStyle = FontStyle.Normal,
+                letterSpacing = 0.sp
+            )
+        )
+    ) {
     if (showLanguageSheet) {
         LanguageBottomSheet(
-            onDismiss = { },
+            onDismiss = { showLanguageSheet = false },
             sheetState = sheetState,
             selectedOption = selectedLanguage,
             onOptionSelected = { selectedLanguage = it; },
@@ -222,7 +241,7 @@ fun AccountScreen(navController: NavHostController) {
 
     if (showCountrySheet) {
         CountryBottomSheet(
-            onDismiss = { },
+            onDismiss = { showCountrySheet = false },
             sheetState = sheetState,
             selectedOption = selectedCountry,
             onOptionSelected = { selectedCountry = it; },
@@ -232,16 +251,45 @@ fun AccountScreen(navController: NavHostController) {
 
     if (showMeasurementSheet) {
         MeasurementBottomSheet(
-            onDismiss = { },
+            onDismiss = { showMeasurementSheet = false },
             sheetState = sheetState,
             selectedOption = selectedMeasurement,
             onOptionSelected = { selectedMeasurement = it }
         )
     }
 
+    if (showSettingsMenu) {
+        AccountSettingsDialog(
+            selectedLanguage = selectedLanguage,
+            selectedCountry = selectedCountry,
+            selectedMeasurement = if (selectedMeasurement.startsWith("Imperial")) "Imperial" else "Metric",
+            onDismiss = { showSettingsMenu = false },
+            onLanguageClick = {
+                showSettingsMenu = false
+                showLanguageSheet = true
+            },
+            onCountryClick = {
+                showSettingsMenu = false
+                showCountrySheet = true
+            },
+            onMeasurementClick = {
+                showSettingsMenu = false
+                showMeasurementSheet = true
+            },
+            onNotificationClick = {
+                showSettingsMenu = false
+                navController.navigate(Route.NotificationSettings.route)
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
-            AccountTopBar(navController, hasUnreadNotifications)
+            AccountTopBar(
+                navController = navController,
+                hasUnreadNotifications = hasUnreadNotifications,
+                onSettingsClick = { showSettingsMenu = true }
+            )
         },
         bottomBar = {
             AccountBottomNavigationBar(navController)
@@ -274,7 +322,16 @@ fun AccountScreen(navController: NavHostController) {
                 }, name = profileName, email = profileEmail, userImg = userImage)
             }
 
-            AppSpacerV(24)
+            AppSpacerV(20)
+
+            AccountShortcutGrid(
+                onFindAgent = { navController.navigate(Route.Agents.route) },
+                onFindCompanies = { navController.navigate(Route.FindCompanies.route) },
+                onFindDevelopers = { navController.navigate(Route.FindDevelopers.route) },
+                onMortgage = { navController.navigate(Route.MortgageCalculator.route) }
+            )
+
+            AppSpacerV(16)
 
             val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
             if (loginType == Constants.LOGIN_USER) {
@@ -301,84 +358,22 @@ fun AccountScreen(navController: NavHostController) {
                 AppSpacerV(24)
             }
 
-            // Settings Section
-            SectionHeader(text = stringResource(R.string.settings))
-            AppSpacerV(8)
-            SettingsItem(
-                position = "top",
-                icon = R.drawable.language, 
-                text = stringResource(R.string.language), 
-                value = selectedLanguage,
-                onClick = { /*showLanguageSheet = true*/ }
-            )
-            AppDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            SettingsItem(
-                position = "",
-                icon = R.drawable.country, 
-                text = stringResource(R.string.country), 
-                value = selectedCountry, // Simplification: showing full name. Ideally map to Code or short name if needed.
-                onClick = { }
-            )
-            AppDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            SettingsItem(
-                position = "",
-                icon = R.drawable.measurment, 
-                text = stringResource(R.string.measurement_system), 
-                value = if(selectedMeasurement.startsWith("Imperial")) "ft²" else "m²",
-                onClick = { }
-            )
-            AppDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            SettingsItem(
-                position = "bottom",
-                icon = R.drawable.notifictionsetting, 
-                text = stringResource(R.string.notification_settings),
-                onClick = { navController.navigate(Route.NotificationSettings.route) }
-            )
-
-            AppSpacerV(24)
-
             // Real Estate Resources
             SectionHeader(text = stringResource(R.string.real_estate_resources))
             AppSpacerV(8)
             SettingsItem(
                 position = "top",
-                icon = R.drawable.findagent, 
-                text = stringResource(R.string.find_an_agent),
-                onClick = { navController.navigate(Route.Agents.route) }
-            )
-            AppDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            SettingsItem(
-                position = "",
-                icon = R.drawable.findcomapny, 
-                text = stringResource(R.string.find_companies),
-                onClick = { navController.navigate(Route.FindCompanies.route) }
-            )
-            AppDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            SettingsItem(
-                position = "",
-                icon = R.drawable.transaction, 
+                icon = R.drawable.transaction,
                 text = stringResource(R.string.transaction_in_dubai),
                 onClick = { navController.navigate(Route.TransactionOverview.route) }
             )
             AppDivider(modifier = Modifier.padding(horizontal = 16.dp))
             SettingsItem(
-                position = "",
-                icon = R.drawable.finddeveloper, 
-                text = stringResource(R.string.find_developers),
-                onClick = { navController.navigate(Route.FindDevelopers.route) }
-            )
-            AppDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            SettingsItem(
-                position = "",
+                position = "bottom",
                 icon = R.drawable.calculator,
                 text = stringResource(R.string.rent_vs_buy_calculator),
-                onClick = {navController.navigate(Route.RentBuyCalculator.route)})
-            AppDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            SettingsItem(
-                position = "bottom",
-                icon = R.drawable.morgeage,
-                text = stringResource(R.string.mortgage_calculator),
-                onClick = { navController.navigate(Route.MortgageCalculator.route)})
+                onClick = { navController.navigate(Route.RentBuyCalculator.route) }
+            )
 
             AppSpacerV(24)
 
@@ -488,6 +483,7 @@ fun AccountScreen(navController: NavHostController) {
                 AppSpacerV(32)
             }
         }
+    }
     }
 }
 
@@ -747,14 +743,235 @@ fun ThankYouBottomContent() {
     }
 }
 
+@Composable
+private fun AccountShortcutGrid(
+    onFindAgent: () -> Unit,
+    onFindCompanies: () -> Unit,
+    onFindDevelopers: () -> Unit,
+    onMortgage: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AccountShortcutCard(
+                modifier = Modifier.weight(1f),
+                icon = R.drawable.findagent,
+                title = stringResource(R.string.find_an_agent),
+                subtitle = stringResource(R.string.browse_trusted_agents),
+                onClick = onFindAgent
+            )
+            AccountShortcutCard(
+                modifier = Modifier.weight(1f),
+                icon = R.drawable.findcomapny,
+                title = stringResource(R.string.find_companies),
+                subtitle = stringResource(R.string.explore_top_agencies),
+                onClick = onFindCompanies
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AccountShortcutCard(
+                modifier = Modifier.weight(1f),
+                icon = R.drawable.finddeveloper,
+                title = stringResource(R.string.find_developers),
+                subtitle = stringResource(R.string.discover_leading_builders),
+                onClick = onFindDevelopers
+            )
+            AccountShortcutCard(
+                modifier = Modifier.weight(1f),
+                icon = R.drawable.morgeage,
+                title = stringResource(R.string.mortgage_calculator),
+                subtitle = stringResource(R.string.estimate_monthly_payments),
+                onClick = onMortgage
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccountShortcutCard(
+    icon: Int,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .height(128.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0xFFE6EAF0), RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .clickable(onClick = onClick)
+            .padding(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFFF3F5F8)),
+            contentAlignment = Alignment.Center
+        ) {
+            AppImage(
+                resId = icon,
+                modifier = Modifier.size(18.dp),
+                tint = Color(0xFF667085)
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        AppTextBold(
+            text = title,
+            fontSize = 15.sp,
+            color = Color(0xFF1A144B),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        AppTextRegular(
+            text = subtitle,
+            fontSize = 12.sp,
+            color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun AccountSettingsDialog(
+    selectedLanguage: String,
+    selectedCountry: String,
+    selectedMeasurement: String,
+    onDismiss: () -> Unit,
+    onLanguageClick: () -> Unit,
+    onCountryClick: () -> Unit,
+    onMeasurementClick: () -> Unit,
+    onNotificationClick: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(onClick = onDismiss)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .padding(start = 12.dp, top = 4.dp, end = 28.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.TopStart),
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                shadowElevation = 16.dp
+            ) {
+                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    SettingsMenuRow(
+                        icon = R.drawable.language,
+                        title = stringResource(R.string.language),
+                        value = selectedLanguage,
+                        onClick = onLanguageClick
+                    )
+                    AppDivider(modifier = Modifier.padding(start = 48.dp))
+                    SettingsMenuRow(
+                        icon = R.drawable.country,
+                        title = stringResource(R.string.country),
+                        value = selectedCountry,
+                        showFlag = selectedCountry.contains("Emirates", ignoreCase = true),
+                        onClick = onCountryClick
+                    )
+                    AppDivider(modifier = Modifier.padding(start = 48.dp))
+                    SettingsMenuRow(
+                        icon = R.drawable.measurment,
+                        title = stringResource(R.string.measurement_system),
+                        value = selectedMeasurement,
+                        onClick = onMeasurementClick
+                    )
+                    AppDivider(modifier = Modifier.padding(start = 48.dp))
+                    SettingsMenuRow(
+                        icon = R.drawable.notifictionsetting,
+                        title = stringResource(R.string.notification_settings),
+                        onClick = onNotificationClick
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsMenuRow(
+    icon: Int,
+    title: String,
+    value: String? = null,
+    showFlag: Boolean = false,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppImage(
+            resId = icon,
+            modifier = Modifier.size(20.dp),
+            tint = Color(0xFF344054)
+        )
+        AppSpacerH(12)
+        AppTextSemiBold(
+            text = title,
+            fontSize = 15.sp,
+            color = Color(0xFF1A144B),
+            modifier = Modifier.weight(1f),
+            maxLines = 1
+        )
+        if (showFlag) {
+            AppTextRegular(text = "🇦🇪", fontSize = 14.sp)
+            AppSpacerH(6)
+        }
+        if (!value.isNullOrBlank()) {
+            AppTextRegular(
+                text = value,
+                color = TextSecondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            AppSpacerH(4)
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = TextSecondary,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountTopBar(navController: NavHostController, hasUnreadNotifications: Boolean) {
-    TopAppBar(
-        title = {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                AppTextBold(text = stringResource(R.string.account), fontSize = 20.sp)
+fun AccountTopBar(
+    navController: NavHostController,
+    hasUnreadNotifications: Boolean,
+    onSettingsClick: () -> Unit = {}
+) {
+    CenterAlignedTopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onSettingsClick) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.settings),
+                    tint = Color(0xFF1A144B)
+                )
             }
+        },
+        title = {
+            AppTextBold(text = stringResource(R.string.account), fontSize = 20.sp, color = Color(0xFF1A144B))
         },
         actions = {
             IconButton(onClick = { navController.navigate(Route.Notifications.route) }) {
@@ -770,74 +987,67 @@ fun AccountTopBar(navController: NavHostController, hasUnreadNotifications: Bool
 }
 
 @Composable
-fun ProfileSection(onEditClick: () -> Unit, name: String, email: String,userImg: String) {
-    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        AppTextMedium(text = stringResource(R.string.profile), color = TextSecondary, fontSize = 12.sp)
-        AppSpacerV(8)
-        
-        // Profile Card
+fun ProfileSection(onEditClick: () -> Unit, name: String, email: String, userImg: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFFFFFFFF),
-                            Color(0xFFFFCCD0),
-                            Color(0xFFF9F6F6),
-                            Color(0xFFFFCCD0),
-                        )
-                    )
-                )
-                .padding(16.dp)
+                .size(92.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFF2F4F7)),
+            contentAlignment = Alignment.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            if (userImg.isBlank()) {
+                AppImage(
+                    resId = R.drawable.baseline_account_circle_24,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
                 SubcomposeAsyncImage(
                     model = "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/user/${userImg}",
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp).clip(CircleShape),
+                    contentDescription = name,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
                     contentScale = ContentScale.Crop,
-                    loading = {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                        }
-                    },
                     error = {
-                        Box(modifier = Modifier.size(48.dp).clip(CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AppImage(
-                                resId = R.drawable.baseline_account_circle_24,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                        AppImage(
+                            resId = R.drawable.baseline_account_circle_24,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
                     }
                 )
-                AppSpacerH(12)
-                
-                // Name and Email
-                Column(modifier = Modifier.weight(1f)) {
-                    AppTextBold(text = name, fontSize = 13.sp)
-                    AppTextRegular(text = email, fontSize = 12.sp, color = TextSecondary, lineHeight = 16.sp)
-                }
-                
-                // Edit Button
-                Button(
-                    onClick = onEditClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Black),
-                    shape = RoundedCornerShape(MolumulkDimens.InputCornerRadius),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                    modifier = Modifier.height(32.dp)
-                ) {
-                    AppTextMedium(text = stringResource(R.string.edit), color = Color.White, fontSize = 12.sp)
-                }
             }
+        }
+        AppSpacerV(12)
+        AppTextBold(
+            text = name,
+            fontSize = 22.sp,
+            color = Color(0xFF1A144B),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        AppSpacerV(2)
+        Row(
+            modifier = Modifier.clickable(onClick = onEditClick),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppTextRegular(
+                text = stringResource(R.string.manage_account),
+                fontSize = 14.sp,
+                color = TextSecondary
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = TextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

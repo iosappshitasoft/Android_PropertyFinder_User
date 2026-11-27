@@ -100,7 +100,10 @@ fun HomePropertyItem(
     from: String,
     onClick: (String) -> Unit,
     onSaveClick: (String) -> Unit = {},
-    isSaved: Boolean = false
+    isSaved: Boolean = false,
+    showAgentContact: Boolean = false,
+    onWhatsAppClick: (PropertyListItem) -> Unit = {},
+    onCallClick: (PropertyListItem) -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -117,9 +120,11 @@ fun HomePropertyItem(
             containerColor = Color.White
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp
+            defaultElevation = if (showAgentContact) 2.dp else 0.dp
         )
     ) {
+        val listingImageHeight = if (showAgentContact) 148.dp else 136.dp
+        Box(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
             val propertyImageBaseUrl = PrefUtils.getString(
                 Constants.TAG_URL_PROPERTY_IMG,
@@ -147,7 +152,7 @@ fun HomePropertyItem(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(136.dp)
+                    .height(listingImageHeight)
                     .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             ) {
                 SubcomposeAsyncImage(
@@ -242,37 +247,6 @@ fun HomePropertyItem(
                             tint = if (isSaved) MolumulkPrimaryCoralRed else Color(0xFF222222),
                             modifier = Modifier.size(15.dp)
                         )
-                    }
-                }
-
-                // Bottom-Left: Time info (e.g. "Listed 276 days ago" / "10 mins ago")
-                if (from == "home") {
-                    val rawTimeAgo = getTimeAgo(propertyModel.publishedAt)
-                    if (rawTimeAgo.isNotBlank()) {
-                        val displayTime = if (rawTimeAgo.startsWith("Listed", ignoreCase = true)) {
-                            rawTimeAgo
-                        } else {
-                            "Listed $rawTimeAgo"
-                        }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(start = 12.dp, bottom = 12.dp)
-                        ) {
-                            Text(
-                                text = displayTime,
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontFamily = AppFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                style = TextStyle(
-                                    shadow = Shadow(
-                                        color = Color.Black.copy(alpha = 0.6f),
-                                        blurRadius = 4f
-                                    )
-                                )
-                            )
-                        }
                     }
                 }
 
@@ -422,8 +396,13 @@ fun HomePropertyItem(
                 }
             }
 
-            // Card Body (Figma Layout)
-            Column(
+            if (showAgentContact) {
+                SearchListingCardBody(
+                    propertyModel = propertyModel,
+                    onWhatsAppClick = { onWhatsAppClick(propertyModel) },
+                    onCallClick = { onCallClick(propertyModel) }
+                )
+            } else Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -657,6 +636,401 @@ fun HomePropertyItem(
                     }
 
                 }
+            }
+        }
+            if (showAgentContact) {
+                val isSuperAgent = propertyModel.agent?.agentType.equals("superagent", ignoreCase = true) ||
+                    propertyModel.isSuperagentListing == true
+                val agentImageBase = PrefUtils.getString(
+                    Constants.TAG_URL_AGENT_IMG,
+                    DEFAULT_AGENT_IMAGE_BASE
+                ).orEmpty().ifBlank { DEFAULT_AGENT_IMAGE_BASE }
+                ListingAgentAvatar(
+                    imageUrl = listingMediaUrl(agentImageBase, propertyModel.agent?.profilePicture),
+                    isSuperAgent = isSuperAgent,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 16.dp)
+                        .offset(y = listingImageHeight - 28.dp)
+                )
+            }
+        }
+    }
+}
+
+private const val DEFAULT_AGENT_IMAGE_BASE =
+    "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agents/"
+private const val DEFAULT_AGENCY_IMAGE_BASE =
+    "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/agency/"
+
+private fun listingMediaUrl(base: String, path: String?): String {
+    val raw = path?.trim().orEmpty()
+    if (raw.isEmpty()) return ""
+    if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+        return raw
+    }
+    val normalizedBase = if (base.endsWith("/")) base else "$base/"
+    return normalizedBase + raw.removePrefix("/")
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+private fun SearchListingCardBody(
+    propertyModel: PropertyListItem,
+    onWhatsAppClick: () -> Unit,
+    onCallClick: () -> Unit
+) {
+    val agentName = propertyModel.agent?.fullName?.trim().orEmpty()
+    val agencyName = propertyModel.agency?.agencyName?.trim().orEmpty()
+    val agentLine = when {
+        agentName.isNotEmpty() && agencyName.isNotEmpty() -> "$agentName of $agencyName"
+        agentName.isNotEmpty() -> agentName
+        else -> agencyName
+    }
+    val rawTimeAgo = getTimeAgo(propertyModel.publishedAt)
+    val listedText = when {
+        rawTimeAgo.isBlank() || rawTimeAgo.equals("Invalid date", ignoreCase = true) -> ""
+        rawTimeAgo.startsWith("Listed", ignoreCase = true) -> rawTimeAgo
+        rawTimeAgo.equals("Recently listed", ignoreCase = true) -> rawTimeAgo
+        else -> "Listed $rawTimeAgo"
+    }
+    val agencyImageBase = PrefUtils.getString(
+        Constants.TAG_URL_AGENCY_IMG,
+        DEFAULT_AGENCY_IMAGE_BASE
+    ).orEmpty().ifBlank { DEFAULT_AGENCY_IMAGE_BASE }
+    val agencyLogoUrl = listingMediaUrl(agencyImageBase, propertyModel.agency?.profilePicture)
+    val specColor = Color(0xFF1B0078)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                if (agentLine.isNotBlank()) {
+                    Text(
+                        text = agentLine,
+                        color = Color(0xFF1A144B),
+                        fontSize = 13.sp,
+                        fontFamily = AppFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 18.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (listedText.isNotBlank()) {
+                    if (agentLine.isNotBlank()) AppSpacerV(1)
+                    Text(
+                        text = listedText,
+                        color = Color(0xFF98A2B3),
+                        fontSize = 12.sp,
+                        fontFamily = AppFontFamily,
+                        fontWeight = FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            AgencyLogo(
+                imageUrl = agencyLogoUrl,
+                contentDescription = agencyName.ifBlank { "Agency" }
+            )
+        }
+
+        AppDivider(
+            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+            thickness = 1.dp,
+            color = Color(0xFFE4E7EC)
+        )
+
+        val currency = propertyModel.currency?.ifBlank { "AED" } ?: "AED"
+        val yearlyRent = propertyModel.rentPricing?.yearly
+        val priceText = if (yearlyRent != null && yearlyRent > 0) {
+            val formatted = try {
+                java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(yearlyRent)
+            } catch (e: Exception) {
+                yearlyRent.toString()
+            }
+            "$currency $formatted / ${stringResource(R.string.yearly)}"
+        } else if (propertyModel.price != null && propertyModel.price > 0) {
+            val formatted = try {
+                java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(propertyModel.price)
+            } catch (e: Exception) {
+                propertyModel.price.toString()
+            }
+            "$currency $formatted"
+        } else {
+            ""
+        }
+
+        if (priceText.isNotBlank()) {
+            val slashIndex = priceText.indexOf(" /")
+            if (slashIndex != -1) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    PropertyPriceText(text = priceText.substring(0, slashIndex).trim())
+                    AppTextRegular(
+                        text = priceText.substring(slashIndex),
+                        fontSize = 13.sp,
+                        color = Color(0xFF1B0078),
+                        modifier = Modifier.padding(bottom = 1.dp)
+                    )
+                }
+            } else {
+                PropertyPriceText(text = priceText.trim())
+            }
+            AppSpacerV(2)
+        }
+
+        val bedCount = propertyModel.bedrooms ?: 0
+        val bedText = if (bedCount == 0) "Studio" else if (bedCount == 1) "1 Bed" else "$bedCount Beds"
+        val bathCount = propertyModel.bathrooms ?: 0
+        val bathText = if (bathCount == 1) "1 Bath" else "$bathCount Baths"
+        val areaText = when {
+            propertyModel.area?.sqm != null && propertyModel.area.sqm > 0 -> "${propertyModel.area.sqm} m²"
+            propertyModel.area?.sqft != null && propertyModel.area.sqft > 0 -> "${propertyModel.area.sqft} sqft"
+            else -> ""
+        }
+        val typeText = propertyModel.propertyType?.name?.trim().orEmpty()
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ListingSpec(icon = R.drawable.beds_new, text = bedText, color = specColor)
+            ListingSpec(icon = R.drawable.figmabath, text = bathText, color = specColor)
+            if (areaText.isNotBlank()) {
+                ListingSpec(icon = R.drawable.figmasquare, text = areaText, color = specColor)
+            }
+            if (typeText.isNotBlank()) {
+                ListingSpec(
+                    icon = R.drawable.figmaapartment_new,
+                    text = typeText,
+                    color = specColor,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+        }
+
+        AppSpacerV(2)
+
+        Text(
+            text = propertyModel.title.orEmpty(),
+            color = MolumulkCharcoal,
+            fontSize = 13.sp,
+            fontFamily = AppFontFamily,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 18.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        val locationText = listOfNotNull(
+            propertyModel.location?.zone?.takeIf { it.isNotBlank() },
+            propertyModel.location?.city?.takeIf { it.isNotBlank() }
+        ).distinct().joinToString(", ").ifEmpty {
+            propertyModel.location?.city.orEmpty()
+        }
+        if (locationText.isNotBlank()) {
+            AppSpacerV(1)
+            Row(
+                modifier = Modifier.offset(x = (-8).dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppIcon(
+                    resId = R.drawable.new_location,
+                    tint = MolumulkMutedSlate,
+                    modifier = Modifier.size(25.dp)
+                )
+                Text(
+                    text = locationText,
+                    modifier = Modifier.offset(x = (-5).dp),
+                    color = MolumulkMutedSlate,
+                    fontSize = 12.sp,
+                    fontFamily = AppFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        AppSpacerV(6)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(MolumulkDimens.PrimaryCtaRadius))
+                    .border(1.dp, Color(0xFFB8B0D3), RoundedCornerShape(MolumulkDimens.PrimaryCtaRadius))
+                    .background(Color.White)
+                    .clickable(onClick = onWhatsAppClick),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppImage(
+                    resId = R.drawable.whatapp,
+                    modifier = Modifier.size(16.dp),
+                    tint = Color(0xFF1B0078)
+                )
+                AppSpacerH(8)
+                AppTextBold(
+                    text = "WhatsApp",
+                    color = Color(0xFF1B0078),
+                    fontSize = 14.sp
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(MolumulkDimens.PrimaryCtaRadius))
+                    .background(MolumulkPrimaryCoralRed)
+                    .clickable(onClick = onCallClick),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppImage(
+                    resId = R.drawable.new_call,
+                    modifier = Modifier.size(16.dp)
+                )
+                AppSpacerH(8)
+                AppTextBold(
+                    text = "Call",
+                    color = Color.White,
+                    fontSize = 14.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListingSpec(
+    icon: Int,
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppIcon(resId = icon, tint = color, modifier = Modifier.size(16.dp))
+        AppSpacerH(4)
+        AppTextSemiBold(
+            fontSize = 12.sp,
+            text = text,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun AgencyLogo(
+    imageUrl: String,
+    contentDescription: String
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (imageUrl.isBlank()) {
+            AppImage(
+                resId = R.drawable.agencyoptional,
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            SubcomposeAsyncImage(
+                model = imageUrl,
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+                error = {
+                    AppImage(
+                        resId = R.drawable.agencyoptional,
+                        contentDescription = contentDescription,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListingAgentAvatar(
+    imageUrl: String,
+    isSuperAgent: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.size(46.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .border(2.dp, Color.White, CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            if (imageUrl.isBlank()) {
+                AppImage(
+                    resId = R.drawable.baseline_account_circle_24,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                SubcomposeAsyncImage(
+                    model = imageUrl,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop,
+                    error = {
+                        AppImage(
+                            resId = R.drawable.baseline_account_circle_24,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                )
+            }
+        }
+        if (isSuperAgent) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .padding(1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AppImage(
+                    resId = R.drawable.ic_super_agent,
+                    contentDescription = "Super agent",
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }

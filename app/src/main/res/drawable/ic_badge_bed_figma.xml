@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="15dp"
+    android:height="15dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <!-- Bed headboard / left post -->
+  <path
+      android:strokeWidth="1.8"
+      android:pathData="M3,5V19"
+      android:strokeColor="#FFFFFF"
+      android:strokeLineCap="round"/>
+  <!-- Bed footboard / right post -->
+  <path
+      android:strokeWidth="1.8"
+      android:pathData="M21,11V19"
+      android:strokeColor="#FFFFFF"
+      android:strokeLineCap="round"/>
+  <!-- Mattress / bed base frame -->
+  <path
+      android:strokeWidth="1.8"
+      android:pathData="M3,15H21"
+      android:strokeColor="#FFFFFF"
+      android:strokeLineCap="round"/>
+  <!-- Pillow / headrest curve -->
+  <path
+      android:strokeWidth="1.8"
+      android:pathData="M6,10C6,8.895 6.895,8 8,8H10C11.105,8 12,8.895 12,10V15H6V10Z"
+      android:strokeColor="#FFFFFF"
+      android:fillColor="#00000000"
+      android:strokeLineJoin="round"/>
+  <!-- Blanket top folded edge -->
+  <path
+      android:strokeWidth="1.8"
+      android:pathData="M12,11H21"
+      android:strokeColor="#FFFFFF"
+      android:strokeLineCap="round"/>
+</vector>

@@ -1,5 +1,6 @@
 package com.app.propertyfinder.api.dto.response
 
+import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
 
 data class PropertyDetailResponse(
@@ -35,7 +36,8 @@ data class PropertyDetail(
     @SerializedName("completionStatus")
     val completionStatus: String? = null,
 
-    @SerializedName("furnishedStatus")
+    @JsonAdapter(FurnishedStatusAdapter::class)
+    @SerializedName(value = "furnishedStatus", alternate = ["furnishingStatus", "furnishing", "furnished"])
     val furnishedStatus: String? = null,
 
     @SerializedName("status")
@@ -314,7 +316,8 @@ data class RelatedPropertyItem(
     @SerializedName("completionStatus")
     val completionStatus: String? = null,
 
-    @SerializedName("furnishedStatus")
+    @JsonAdapter(FurnishedStatusAdapter::class)
+    @SerializedName(value = "furnishedStatus", alternate = ["furnishingStatus", "furnishing", "furnished"])
     val furnishedStatus: String? = null,
 
     @SerializedName("isFeatured")

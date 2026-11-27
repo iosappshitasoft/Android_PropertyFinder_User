@@ -118,7 +118,8 @@ data class PropertyListItem(
     @SerializedName("paymentPlansCount")
     val paymentPlansCount: Int? = null,
 
-    @SerializedName("furnishedStatus")
+    @JsonAdapter(FurnishedStatusAdapter::class)
+    @SerializedName(value = "furnishedStatus", alternate = ["furnishingStatus", "furnishing", "furnished"])
     val furnishedStatus: String? = null,
 
     @SerializedName("isPetFriendly")
@@ -243,7 +244,13 @@ data class PropertyAgent(
     val ratings: PropertyRatings? = null,
 
     @SerializedName("profilePicture")
-    val profilePicture: String? = null
+    val profilePicture: String? = null,
+
+    @SerializedName("phoneNumber")
+    val phoneNumber: String? = null,
+
+    @SerializedName("whatsappNumber")
+    val whatsappNumber: String? = null
 )
 
 data class PropertyAgency(
@@ -254,7 +261,13 @@ data class PropertyAgency(
     val agencyName: String? = null,
 
     @SerializedName("profilePicture")
-    val profilePicture: String? = null
+    val profilePicture: String? = null,
+
+    @SerializedName("phoneNumber")
+    val phoneNumber: String? = null,
+
+    @SerializedName("whatsappNumber")
+    val whatsappNumber: String? = null
 )
 
 data class PropertyRatings(
@@ -391,6 +404,48 @@ data class PropertyAppliedFilters(
  * Handles APIs that sometimes send integer fields as decimal/string values
  * (e.g. `269.1` for area) so deserialization does not fail.
  */
+/**
+ * `furnishedStatus` is sometimes a string (`"furnished"`) and sometimes an object
+ * (`{ "name": "Furnished", "value": "furnished" }`).
+ */
+class FurnishedStatusAdapter : JsonDeserializer<String?> {
+    override fun deserialize(
+        json: JsonElement?,
+        typeOfT: Type?,
+        context: JsonDeserializationContext?
+    ): String? {
+        if (json == null || json.isJsonNull) return null
+        val raw = when {
+            json.isJsonPrimitive -> json.asString
+            json.isJsonObject -> {
+                val obj = json.asJsonObject
+                listOf("name", "label", "value", "status", "slug", "title").firstNotNullOfOrNull { key ->
+                    obj.get(key)
+                        ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }
+                        ?.asString
+                        ?.takeIf { it.isNotBlank() }
+                }
+            }
+            else -> null
+        }
+        return raw?.trim()?.takeIf { it.isNotBlank() }
+    }
+}
+
+fun formatFurnishedStatus(raw: String?): String {
+    val value = raw?.trim().orEmpty()
+    if (value.isEmpty()) return "-"
+    val normalized = value.lowercase().replace('-', '_').replace(' ', '_')
+    return when (normalized) {
+        "furnished", "fully_furnished", "full" -> "Furnished"
+        "unfurnished", "un_furnished", "not_furnished" -> "Unfurnished"
+        "semi_furnished", "semifurnished", "semi", "partially_furnished", "partly_furnished" -> "Semi-furnished"
+        else -> value.replace('_', ' ').replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase() else it.toString()
+        }
+    }
+}
+
 class FlexibleIntAdapter : JsonDeserializer<Int?> {
     override fun deserialize(
         json: JsonElement?,

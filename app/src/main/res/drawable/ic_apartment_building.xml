@@ -1,0 +1,50 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+  <!-- Main building outline -->
+  <path
+      android:pathData="M2,14.5V3.5C2,2.67 2.67,2 3.5,2H9.5C10.33,2 11,2.67 11,3.5V14.5"
+      android:strokeWidth="1.2"
+      android:strokeColor="#222222"
+      android:fillColor="#00000000"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"/>
+  <!-- Wing building outline -->
+  <path
+      android:pathData="M11,6.5H12.5C13.33,6.5 14,7.17 14,8V14.5"
+      android:strokeWidth="1.2"
+      android:strokeColor="#222222"
+      android:fillColor="#00000000"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"/>
+  <!-- Base ground line -->
+  <path
+      android:pathData="M1,14.5H15"
+      android:strokeWidth="1.2"
+      android:strokeColor="#222222"
+      android:fillColor="#00000000"
+      android:strokeLineCap="round"/>
+  <!-- Windows row 1 -->
+  <path
+      android:pathData="M4.5,4.5H5.5M7.5,4.5H8.5"
+      android:strokeWidth="1.2"
+      android:strokeColor="#222222"
+      android:fillColor="#00000000"
+      android:strokeLineCap="round"/>
+  <!-- Windows row 2 -->
+  <path
+      android:pathData="M4.5,7.5H5.5M7.5,7.5H8.5"
+      android:strokeWidth="1.2"
+      android:strokeColor="#222222"
+      android:fillColor="#00000000"
+      android:strokeLineCap="round"/>
+  <!-- Windows row 3 -->
+  <path
+      android:pathData="M4.5,10.5H5.5M7.5,10.5H8.5"
+      android:strokeWidth="1.2"
+      android:strokeColor="#222222"
+      android:fillColor="#00000000"
+      android:strokeLineCap="round"/>
+</vector>

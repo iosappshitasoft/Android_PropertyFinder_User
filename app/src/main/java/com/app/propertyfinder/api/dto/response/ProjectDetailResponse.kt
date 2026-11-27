@@ -1,5 +1,6 @@
 package com.app.propertyfinder.api.dto.response
 
+import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
 
 data class ProjectDetailResponse(
@@ -28,6 +29,9 @@ data class ProjectDetailItem(
     val aboutProject: String? = null,
     @SerializedName("projectType")
     val projectType: String? = null,
+    @JsonAdapter(FurnishedStatusAdapter::class)
+    @SerializedName(value = "furnishedStatus", alternate = ["furnishingStatus", "furnishing", "furnished"])
+    val furnishedStatus: String? = null,
     @SerializedName("completionStatus")
     val completionStatus: String? = null,
     @SerializedName("constructionProgress")
@@ -116,6 +120,9 @@ data class ProjectKeyInformation(
     val paymentPlans: String? = null,
     @SerializedName("propertyTypes")
     val propertyTypes: String? = null,
+    @JsonAdapter(FurnishedStatusAdapter::class)
+    @SerializedName(value = "furnishedStatus", alternate = ["furnishingStatus", "furnishing", "furnished"])
+    val furnishedStatus: String? = null,
     @SerializedName("completionStatus")
     val completionStatus: String? = null,
     @SerializedName("constructionProgress")
@@ -239,6 +246,9 @@ data class ProjectUnitLayout(
     val maidBedroom: Boolean? = null,
     @SerializedName("bathrooms")
     val bathrooms: Int? = null,
+    @JsonAdapter(FurnishedStatusAdapter::class)
+    @SerializedName(value = "furnishedStatus", alternate = ["furnishingStatus", "furnishing", "furnished"])
+    val furnishedStatus: String? = null,
     @SerializedName("areaSqm")
     val areaSqm: Double? = null,
     @SerializedName("areaSqft")
