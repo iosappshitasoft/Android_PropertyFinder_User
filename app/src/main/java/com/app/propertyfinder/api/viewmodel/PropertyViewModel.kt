@@ -12,6 +12,7 @@ import com.app.propertyfinder.api.dto.response.HistoricalTransactionsResponse
 import com.app.propertyfinder.api.dto.response.PropertyListItem
 import com.app.propertyfinder.api.dto.response.PropertyResponse
 import com.app.propertyfinder.api.dto.response.HelpFaqsResponse
+import com.app.propertyfinder.api.dto.response.HomePageData
 import com.app.propertyfinder.api.dto.response.toPropertyListItem
 import com.app.propertyfinder.api.network.ApiEnvelope
 import com.app.propertyfinder.api.network.ApiResult
@@ -47,6 +48,34 @@ class PropertyViewModel @Inject constructor(private val repository: ApiRepositor
     private val _helpFaqsState = MutableStateFlow(UiState<ApiEnvelope<HelpFaqsResponse>>())
     val helpFaqsState: StateFlow<UiState<ApiEnvelope<HelpFaqsResponse>>> =
         _helpFaqsState.asStateFlow()
+
+    private val _homePageState = MutableStateFlow(UiState<ApiEnvelope<HomePageData>>())
+    val homePageState: StateFlow<UiState<ApiEnvelope<HomePageData>>> =
+        _homePageState.asStateFlow()
+
+    fun getHomePage() {
+        viewModelScope.launch {
+            _homePageState.value = UiState(isLoading = true)
+            when (val result = repository.getHomePage()) {
+                is ApiResult.Success -> {
+                    _homePageState.value = UiState(
+                        isLoading = false,
+                        data = result.body,
+                        code = result.code
+                    )
+                }
+
+                is ApiResult.Error -> {
+                    _homePageState.value = UiState(
+                        isLoading = false,
+                        errorMessage = result.message,
+                        code = result.code,
+                        rawErrorBody = result.rawBody
+                    )
+                }
+            }
+        }
+    }
 
     fun getMasterData(
         types: String,

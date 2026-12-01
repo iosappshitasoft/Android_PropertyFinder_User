@@ -162,6 +162,7 @@ fun HomeLandingScreen(
     }
 
     val masterDataState by viewModel.masterDataState.collectAsStateWithLifecycle()
+    val homePageState by viewModel.homePageState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         if (masterDataState.data == null && masterDataState.isLoading != true) {
             viewModel.getMasterData(
@@ -169,7 +170,15 @@ fun HomeLandingScreen(
                     "alertfrequencies,virtualviewingtypes,sqftareasizes,pricerange,deliverydates,sortbyproperty,countries"
             ) { _ -> }
         }
+        if (homePageState.data == null && homePageState.isLoading != true) {
+            viewModel.getHomePage()
+        }
     }
+    val homePage = homePageState.data?.data
+    val homeBannerUrl = homeBannerImageUrl(
+        homePage?.mediaBaseUrl?.img,
+        homePage?.settings?.mobileBanner
+    )
 
     val keyboard = LocalSoftwareKeyboardController.current
     var selectedDeal by rememberSaveable { mutableStateOf("buy") }
@@ -300,14 +309,7 @@ fun HomeLandingScreen(
             }
 
             Box(modifier = Modifier.fillMaxWidth()) {
-                Image(
-                    painter = painterResource(R.drawable.home_banner),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(203.dp),
-                    contentScale = ContentScale.Crop
-                )
+                HomeBannerImage(imageUrl = homeBannerUrl)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1017,6 +1019,43 @@ private fun resolveListingId(types: List<ListingType>, key: String): String? {
         "short" -> types.firstOrNull { it.matches("short") } ?: types.firstOrNull { it.matches("rent") }
         else -> null
     }?._id
+}
+
+private const val FALLBACK_HOME_IMAGE_BASE =
+    "https://8cddae93-7736-4327-888f-ccf1657ac623.selstorage.ru/img/home/"
+
+private fun homeBannerImageUrl(baseUrl: String?, fileName: String?): String? {
+    val file = fileName?.trim().orEmpty()
+    if (file.isEmpty()) return null
+    if (file.startsWith("http://", ignoreCase = true) || file.startsWith("https://", ignoreCase = true)) {
+        return file
+    }
+    val base = baseUrl?.trim().takeUnless { it.isNullOrEmpty() } ?: FALLBACK_HOME_IMAGE_BASE
+    return if (base.endsWith("/")) base + file else "$base/$file"
+}
+
+@Composable
+private fun HomeBannerImage(imageUrl: String?) {
+    val modifier = Modifier
+        .fillMaxWidth()
+        .height(203.dp)
+    if (imageUrl.isNullOrBlank()) {
+        Image(
+            painter = painterResource(R.drawable.home_banner),
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = ContentScale.Crop,
+            placeholder = painterResource(R.drawable.home_banner),
+            error = painterResource(R.drawable.home_banner)
+        )
+    }
 }
 
 private fun resolvePropertyTypeId(types: List<PropertyType>, key: String): String? {

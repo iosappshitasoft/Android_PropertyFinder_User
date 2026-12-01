@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,10 +57,13 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,7 +78,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
@@ -143,11 +150,14 @@ import com.app.propertyfinder.ui.theme.repostText
 import com.app.propertyfinder.utils.Constants
 import com.app.propertyfinder.utils.PrefUtils
 import com.app.propertyfinder.utils.QrCodeEncoder
+import com.app.propertyfinder.utils.SnackbarManager
 import com.app.propertyfinder.utils.formatListedTiming
 import com.app.propertyfinder.utils.openUrlInChromeOrDefault
 import com.app.propertyfinder.utils.rememberSnackbarManager
 import com.app.propertyfinder.utils.resolveCdnOrAbsoluteMediaUrl
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -168,7 +178,8 @@ internal fun PropertyDetailSectionTabBar(
     tabs: List<DetailSectionTab>,
     selectedId: String,
     listState: LazyListState,
-    onTabClick: (String) -> Unit
+    onTabClick: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val selectedIndex = tabs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     LaunchedEffect(selectedId, tabs.size) {
@@ -176,7 +187,7 @@ internal fun PropertyDetailSectionTabBar(
             listState.animateScrollToItem(selectedIndex)
         }
     }
-    Column(modifier = Modifier.fillMaxWidth().background(Color.White)) {
+    Column(modifier = modifier.fillMaxWidth().background(Color.White)) {
         LazyRow(
             state = listState,
             modifier = Modifier.fillMaxWidth(),
@@ -295,14 +306,21 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
     val titleText = propertyDetails?.title.orEmpty()
     val locationText = propertyDetails?.location?.fullAddress
         ?: listOfNotNull(propertyDetails?.location?.zone, propertyDetails?.location?.city).joinToString(", ")
-//    val priceText = listOfNotNull(propertyDetails?.price?.toString(), propertyDetails?.currency).joinToString(" ")
-    val priceText = propertyDetails?.let { details ->
+    val priceAmountText = propertyDetails?.let { details ->
         if (details.rentPricing?.yearly != null) {
-            "${details.rentPricing.yearly} ${details.currency.orEmpty()} / Yearly"
+            details.rentPricing.yearly.toString()
         } else {
-            "${details.price ?: ""} ${details.currency.orEmpty()}".trim()
+            details.price?.toString().orEmpty()
         }
-    } ?: ""
+    }.orEmpty()
+    val priceCurrencyText = propertyDetails?.let { details ->
+        val currency = details.currency.orEmpty()
+        if (details.rentPricing?.yearly != null && currency.isNotBlank()) {
+            "$currency / Yearly"
+        } else {
+            currency
+        }
+    }.orEmpty()
     val bedsText = propertyDetails?.bedrooms?.let { "$it Bed" } ?: "-"
     val bathsText = propertyDetails?.bathrooms?.let { "$it Bath" } ?: "-"
     val areaText = propertyDetails?.area?.sqft?.let { "$it sqft" }
@@ -447,7 +465,14 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
     val sectionTabListState = rememberLazyListState()
     val detailScrollScope = rememberCoroutineScope()
     val sectionAnchors = remember { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
-    var detailHeaderHeightPx by remember { mutableStateOf(0) }
+    var detailHeaderHeightPx by remember { mutableIntStateOf(0) }
+    var stickyHeaderBottomInRootPx by remember { mutableIntStateOf(0) }
+    var detailListTopInRootPx by remember { mutableIntStateOf(0) }
+    var detailListHeightPx by remember { mutableIntStateOf(0) }
+    // Keep the tapped tab highlighted even when the last sections cannot fully reach the sticky header.
+    var pinnedSectionId by remember { mutableStateOf<String?>(null) }
+    var programmaticScrollGeneration by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
     val builtSectionAnchors = mutableListOf<Pair<String, Int>>()
     var detailItemCursor = 0
     fun trackDetailItem(sectionId: String? = null, count: Int = 1) {
@@ -457,15 +482,24 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
     val showSectionTabs by remember {
         derivedStateOf { detailListState.firstVisibleItemIndex > 0 }
     }
+    fun stickyOverlapPx(): Int {
+        val measured = stickyHeaderBottomInRootPx - detailListTopInRootPx
+        return if (measured > 0) measured else detailHeaderHeightPx
+    }
     val activeSectionId by remember {
         derivedStateOf {
-            val anchorLine = if (showSectionTabs) detailHeaderHeightPx + 24 else 0
+            val anchorLine = if (showSectionTabs) {
+                stickyOverlapPx() + with(density) { 12.dp.roundToPx() }
+            } else {
+                0
+            }
             val visibleItems = detailListState.layoutInfo.visibleItemsInfo
             val currentIndex = visibleItems.lastOrNull { it.offset <= anchorLine }?.index
                 ?: detailListState.firstVisibleItemIndex
             sectionAnchors.value.lastOrNull { it.second <= currentIndex }?.first ?: "gallery"
         }
     }
+    val selectedSectionId = pinnedSectionId ?: activeSectionId
     val sectionTabs = listOfNotNull(
         DetailSectionTab("gallery", "Gallery"),
         DetailSectionTab("details", "Property details"),
@@ -481,12 +515,54 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
         DetailSectionTab("rent", "Rent Vs Buy Calculator"),
         DetailSectionTab("report", "Report this listing")
     )
+    val detailBottomContentPadding = remember(detailListHeightPx, detailHeaderHeightPx, density) {
+        val extraPx = (detailListHeightPx - detailHeaderHeightPx).coerceAtLeast(0)
+        with(density) { extraPx.toDp() }.coerceAtLeast(16.dp)
+    }
     fun scrollToDetailSection(sectionId: String) {
         val index = sectionAnchors.value.firstOrNull { it.first == sectionId }?.second ?: return
+        pinnedSectionId = sectionId
+        val generation = programmaticScrollGeneration + 1
+        programmaticScrollGeneration = generation
         detailScrollScope.launch {
-            val offset = if (sectionId == "gallery") 0 else -detailHeaderHeightPx
-            detailListState.animateScrollToItem(index, scrollOffset = offset)
+            try {
+                if (sectionId == "gallery") {
+                    detailListState.animateScrollToItem(0)
+                    return@launch
+                }
+
+                // Jump to section so sticky tabs appear, then place heading just below them.
+                detailListState.scrollToItem(index)
+
+                snapshotFlow { showSectionTabs }.first { it }
+                withFrameNanos { }
+                withFrameNanos { }
+
+                val gapPx = with(density) { 12.dp.roundToPx() }
+                val targetTop = stickyOverlapPx().coerceAtLeast(1) + gapPx
+                val itemOffset = detailListState.layoutInfo.visibleItemsInfo
+                    .firstOrNull { it.index == index }
+                    ?.offset
+                val delta = ((itemOffset ?: 0) - targetTop).toFloat()
+                if (kotlin.math.abs(delta) > 1f) {
+                    detailListState.animateScrollBy(delta)
+                }
+            } finally {
+                if (programmaticScrollGeneration == generation) {
+                    programmaticScrollGeneration = 0
+                }
+            }
         }
+    }
+    // Drop the pinned selection once the user starts a manual scroll.
+    LaunchedEffect(detailListState) {
+        snapshotFlow { detailListState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { inProgress ->
+                if (inProgress && programmaticScrollGeneration == 0) {
+                    pinnedSectionId = null
+                }
+            }
     }
 
     if (propertyDetailsState.isLoading){
@@ -503,8 +579,13 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = detailListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { detailListHeightPx = it.height }
+                    .onGloballyPositioned { coordinates ->
+                        detailListTopInRootPx = coordinates.boundsInRoot().top.roundToInt()
+                    },
+                contentPadding = PaddingValues(bottom = detailBottomContentPadding)
             ) {
                 // 1) Horizontal Media Carousel (Images + Video one after another)
                 trackDetailItem("gallery")
@@ -743,7 +824,7 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
-                                .padding(top = 4.dp)
+                                .padding(top = 16.dp)
                         ) {
                         // Price on top, Report and View on Map on right
                         Row(
@@ -751,16 +832,33 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = priceText,
-                                color = Color(0xFF1B0078),
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = LiberationSans,
-                                letterSpacing = (-0.55).sp,
-                                lineHeight = 30.25.sp,
-                                style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (priceAmountText.isNotBlank()) {
+                                    Text(
+                                        text = priceAmountText,
+                                        color = Color(0xFF1B0078),
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = LiberationSans,
+                                        letterSpacing = (-0.55).sp,
+                                        lineHeight = 30.25.sp,
+                                        style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+                                    )
+                                }
+                                if (priceCurrencyText.isNotBlank()) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = priceCurrencyText,
+                                        color = Color(0xFF1B0078),
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = LiberationSans,
+                                        letterSpacing = (-0.55).sp,
+                                        lineHeight = 30.25.sp,
+                                        style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+                                    )
+                                }
+                            }
                         }
 
                         AppSpacerV(6)
@@ -1120,7 +1218,7 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                                 .fillMaxWidth()
                                 .background(Color.White)
                                 .padding(horizontal = 16.dp)
-                                .padding(top = 7.dp)
+                                .padding(top = 16.dp, bottom = 8.dp)
                         ) {
                             DetailSectionHeading(text = "Amenities")
                             AppSpacerV(10)
@@ -1164,7 +1262,13 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                 // Around this property section
                 trackDetailItem("around")
                 item(key = "around") {
-                    Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 16.dp)
+                    ) {
                        // AppTextMedium(fontSize = 20.sp, text = "Around this property")
                         DetailSectionHeading(text = "Around this property")
                         // Horizontal scroll view with white background containers
@@ -1458,6 +1562,7 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                         )
                     }
                 }
+                trackDetailItem()
                 item {
                     SectionPortionDivider()
                 }
@@ -1497,6 +1602,7 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                     .statusBarsPadding()
                     .onGloballyPositioned { coordinates ->
                         detailHeaderHeightPx = coordinates.size.height
+                        stickyHeaderBottomInRootPx = coordinates.boundsInRoot().bottom.roundToInt()
                     }
             ) {
             Row(
@@ -1615,7 +1721,7 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
             if (showSectionTabs) {
                 PropertyDetailSectionTabBar(
                     tabs = sectionTabs,
-                    selectedId = activeSectionId,
+                    selectedId = selectedSectionId,
                     listState = sectionTabListState,
                     onTabClick = { sectionId -> scrollToDetailSection(sectionId) }
                 )
@@ -1742,7 +1848,7 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                // Message button (Exact previous WhatsApp inquiry & URL logic)
+                // Message button (WhatsApp inquiry + phone fallback)
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -1750,80 +1856,39 @@ fun PropertyDetailScreen(navController: NavHostController, propertyId: String, v
                         .border(1.dp, Color(0xFFE4E7EC), RoundedCornerShape(12.dp))
                         .background(Color.White)
                         .clickable {
-                            val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
-                            if (loginType == Constants.LOGIN_USER) {
-                                val request = buildMap<String, Any> {
-                                    val propertyId = propertyDetailsState.data?.data?.property?.id
-                                    val agentId = propertyDetailsState.data?.data?.property?.agent?.id
-                                    put("propertyId", propertyId.toString())
-                                    put("agentId", agentId.toString())
-                                    put("inquiryType", "whatsapp")
-                                    put("message", "I'm interested in viewing this property")
-                                }
-                                userViewModel.createInquiry(
-                                    token = TokenManager.accessToken,
-                                    request = request
-                                ) { response ->
-                                    when (response) {
-                                        is ApiResult.Success -> {
-                                            val whatsappUrl = response.body.data?.whatsappUrl
-                                            if (!whatsappUrl.isNullOrBlank()) {
-                                                openWhatsApp(context, whatsappUrl)
-                                            }
-                                            userViewModel.clearCreateInquiryState()
-                                        }
-                                        is ApiResult.Error -> {
-                                            snackbarManager.showError(response.message)
-                                        }
-                                    }
-                                }
-                            } else {
-                                snackbarManager.showInfo("Sign up or log in to contact the agent")
-                            }
+                            contactPropertyAgent(
+                                context = context,
+                                inquiryType = "whatsapp",
+                                screenPropertyId = propertyId,
+                                propertyDetails = propertyDetails,
+                                userViewModel = userViewModel,
+                                snackbarManager = snackbarManager
+                            )
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     AppImage(
                         resId = R.drawable.whatapp,
                         modifier = Modifier.size(22.dp),
-                        tint = Color(0xFF25D366)
+                        tint =  Color(0xFF1B0078)
                     )
                 }
 
-                // Call button (Exact previous call inquiry & dialer logic)
+                // Call button (inquiry + agent/agency phone fallback)
                 Box(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MolumulkPrimaryCoralRed)
                         .clickable {
-                            val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
-                            if (loginType == Constants.LOGIN_USER) {
-                                val request = buildMap<String, Any> {
-                                    val propertyId = propertyDetailsState.data?.data?.property?.id
-                                    val agentId = propertyDetailsState.data?.data?.property?.agent?.id
-                                    put("propertyId", propertyId.toString())
-                                    put("agentId", agentId.toString())
-                                    put("inquiryType", "call")
-                                    put("message", "I'm interested in viewing this property")
-                                }
-                                userViewModel.createInquiry(
-                                    token = TokenManager.accessToken,
-                                    request = request
-                                ) { response ->
-                                    when (response) {
-                                        is ApiResult.Success -> {
-                                            val agencyPhoneNumber = propertyDetailsState.data?.data?.property?.agency?.phoneNumber
-                                            openDialer(context, agencyPhoneNumber)
-                                        }
-                                        is ApiResult.Error -> {
-                                            snackbarManager.showError(response.message)
-                                        }
-                                    }
-                                }
-                            } else {
-                                snackbarManager.showInfo("Sign up or log in to contact the agent")
-                            }
+                            contactPropertyAgent(
+                                context = context,
+                                inquiryType = "call",
+                                screenPropertyId = propertyId,
+                                propertyDetails = propertyDetails,
+                                userViewModel = userViewModel,
+                                snackbarManager = snackbarManager
+                            )
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -3051,6 +3116,99 @@ fun AroundPropertyItem(
         }
     }
 }
+private fun propertyDetailContactPhone(propertyDetails: PropertyDetail?): String {
+    return propertyDetails?.agent?.phoneNumber?.takeIf { it.isNotBlank() }
+        ?: propertyDetails?.agency?.phoneNumber?.takeIf { it.isNotBlank() }
+        ?: ""
+}
+
+private fun openWhatsAppForPhone(context: Context, phoneNumber: String) {
+    val digits = phoneNumber.filter { it.isDigit() }
+    if (digits.isBlank()) return
+    openWhatsApp(context, "https://wa.me/$digits")
+}
+
+private fun contactPropertyAgent(
+    context: Context,
+    inquiryType: String,
+    screenPropertyId: String,
+    propertyDetails: PropertyDetail?,
+    userViewModel: UserViewModel,
+    snackbarManager: SnackbarManager
+) {
+    val loginType = PrefUtils.getString(Constants.TAG_LOGIN, "").orEmpty()
+    if (loginType != Constants.LOGIN_USER) {
+        snackbarManager.showInfo("Sign up or log in to contact the agent")
+        return
+    }
+
+    val resolvedPropertyId = propertyDetails?.id?.takeIf { it.isNotBlank() }
+        ?: screenPropertyId.takeIf { it.isNotBlank() }
+        ?: ""
+    val resolvedAgentId = propertyDetails?.agent?.id?.takeIf { it.isNotBlank() }.orEmpty()
+    val contactPhone = propertyDetailContactPhone(propertyDetails)
+
+    fun openContactFallback() {
+        when (inquiryType) {
+            "whatsapp" -> {
+                if (contactPhone.isNotBlank()) {
+                    openWhatsAppForPhone(context, contactPhone)
+                } else {
+                    snackbarManager.showError("WhatsApp is not available for this property")
+                }
+            }
+            else -> {
+                if (contactPhone.isNotBlank()) {
+                    openDialer(context, contactPhone)
+                } else {
+                    snackbarManager.showError("Phone number is not available")
+                }
+            }
+        }
+    }
+
+    if (resolvedPropertyId.isBlank()) {
+        openContactFallback()
+        return
+    }
+
+    val request = buildMap<String, Any> {
+        put("propertyId", resolvedPropertyId)
+        put("agentId", resolvedAgentId)
+        put("inquiryType", inquiryType)
+        put("message", "I'm interested in viewing this property")
+    }
+    userViewModel.createInquiry(
+        token = TokenManager.accessToken,
+        request = request
+    ) { response ->
+        when (response) {
+            is ApiResult.Success -> {
+                if (inquiryType == "whatsapp") {
+                    val whatsappUrl = response.body.data?.whatsappUrl
+                    if (!whatsappUrl.isNullOrBlank()) {
+                        openWhatsApp(context, whatsappUrl)
+                    } else {
+                        openContactFallback()
+                    }
+                } else {
+                    openContactFallback()
+                }
+                userViewModel.clearCreateInquiryState()
+            }
+            is ApiResult.Error -> {
+                // Still open WhatsApp/dialer when inquiry fails (e.g. null _id on backend).
+                if (contactPhone.isNotBlank()) {
+                    openContactFallback()
+                } else {
+                    snackbarManager.showError(response.message)
+                }
+                userViewModel.clearCreateInquiryState()
+            }
+        }
+    }
+}
+
 fun openWhatsApp(context: Context, whatsappUrl: String) {
     try {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl))
@@ -3062,11 +3220,17 @@ fun openWhatsApp(context: Context, whatsappUrl: String) {
 
 fun openDialer(context: Context, phoneNumber: String?) {
     if (phoneNumber.isNullOrBlank()) return
+    val sanitized = phoneNumber.filter { it.isDigit() || it == '+' }
+    if (sanitized.isBlank()) return
 
-    val intent = Intent(Intent.ACTION_DIAL).apply {
-        data = Uri.parse("tel:$phoneNumber")
+    try {
+        val intent = Intent(Intent.ACTION_DIAL).apply {
+            data = Uri.parse("tel:$sanitized")
+        }
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        e.printStackTrace()
     }
-    context.startActivity(intent)
 }
 
 
@@ -3075,7 +3239,7 @@ internal fun SectionPortionDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(5.dp)
+            .height(10.dp)
             .background(PropertyDetailPageBackground)
     )
 }

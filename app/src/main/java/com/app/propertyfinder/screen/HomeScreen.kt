@@ -176,6 +176,7 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
     SideEffect {
         val window = (view.context as Activity).window
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.WHITE
         WindowInsetsControllerCompat(window, view)
             .isAppearanceLightStatusBars = true
     }
@@ -465,9 +466,61 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
             snackbarManager.showInfo("Sign up or log in to contact the agent")
             return
         }
+
+        val propertyId = item.id?.takeIf { it.isNotBlank() }.orEmpty()
+        val agentId = item.agent?.id?.takeIf { it.isNotBlank() }.orEmpty()
+
+        fun openContactFallback(errorMessage: String? = null) {
+            when (inquiryType) {
+                "whatsapp" -> {
+                    val fallback = listingContactPhone(item)
+                    if (fallback.isNotBlank()) {
+                        openWhatsApp(
+                            context,
+                            "https://wa.me/${fallback.filter { it.isDigit() }}"
+                        )
+                    } else {
+                        resolveListingPhone(item) { phone ->
+                            if (phone.isNotBlank()) {
+                                openWhatsApp(
+                                    context,
+                                    "https://wa.me/${phone.filter { it.isDigit() }}"
+                                )
+                            } else {
+                                snackbarManager.showError(
+                                    errorMessage ?: "WhatsApp is not available for this property"
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    val phone = listingContactPhone(item)
+                    if (phone.isNotBlank()) {
+                        openDialer(context, phone)
+                    } else {
+                        resolveListingPhone(item) { resolved ->
+                            if (resolved.isNotBlank()) {
+                                openDialer(context, resolved)
+                            } else {
+                                snackbarManager.showError(
+                                    errorMessage ?: "Phone number is not available"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (propertyId.isBlank()) {
+            openContactFallback()
+            return
+        }
+
         val request = buildMap<String, Any> {
-            put("propertyId", item.id.orEmpty())
-            put("agentId", item.agent?.id.orEmpty())
+            put("propertyId", propertyId)
+            put("agentId", agentId)
             put("inquiryType", inquiryType)
             put("message", "I'm interested in viewing this property")
         }
@@ -482,48 +535,25 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
                         if (!whatsappUrl.isNullOrBlank()) {
                             openWhatsApp(context, whatsappUrl)
                         } else {
-                            val fallback = listingContactPhone(item)
-                            if (fallback.isNotBlank()) {
-                                openWhatsApp(
-                                    context,
-                                    "https://wa.me/${fallback.filter { it.isDigit() }}"
-                                )
-                            } else {
-                                resolveListingPhone(item) { phone ->
-                                    if (phone.isNotBlank()) {
-                                        openWhatsApp(
-                                            context,
-                                            "https://wa.me/${phone.filter { it.isDigit() }}"
-                                        )
-                                    } else {
-                                        snackbarManager.showError("WhatsApp is not available for this property")
-                                    }
-                                }
-                            }
+                            openContactFallback()
                         }
                     } else {
-                        val phone = listingContactPhone(item)
-                        if (phone.isNotBlank()) {
-                            openDialer(context, phone)
-                        } else {
-                            resolveListingPhone(item) { resolved ->
-                                if (resolved.isNotBlank()) {
-                                    openDialer(context, resolved)
-                                } else {
-                                    snackbarManager.showError("Phone number is not available")
-                                }
-                            }
-                        }
+                        openContactFallback()
                     }
                     userViewModel.clearCreateInquiryState()
                 }
-                is ApiResult.Error -> snackbarManager.showError(response.message)
+                is ApiResult.Error -> {
+                    // Still open WhatsApp/dialer when inquiry fails (e.g. null _id on backend).
+                    openContactFallback(errorMessage = response.message)
+                    userViewModel.clearCreateInquiryState()
+                }
             }
         }
     }
 
     Scaffold(
         topBar = {},
+        containerColor = Color.White,
         bottomBar = {
             BottomNavigationBar(navController, selectedTab = MainBottomTab.Search)
         },
@@ -533,7 +563,8 @@ fun HomeScreen(navController: NavHostController = rememberNavController(), viewM
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().then(
             if (isHomeMainView) {
-                Modifier.padding(paddingValues)
+                // Status-bar inset is applied on the search header; keep only bottom inset for the nav bar.
+                Modifier.padding(bottom = paddingValues.calculateBottomPadding())
             } else {
                 Modifier.padding(0.dp)
             }
@@ -1183,8 +1214,7 @@ fun HomeScreenSearchBar(
         .padding(start = 16.dp, end = 16.dp)
 ) {
     Surface(
-        modifier = modifier
-            .padding(bottom = 6.dp),
+        modifier = modifier,
         shape = RoundedCornerShape(24.dp),
         color = Color(0xFFF3F4F6),
         shadowElevation = 0.dp
@@ -1240,10 +1270,28 @@ fun HomeScreenSearchBar(
 }
 
 @Composable
-fun HomeScreenFilterChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
-    val backgroundColor = if (isSelected) MolumulkLightCoralTint else Color.White
-    val borderColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkBorderDivider
-    val textColor = if (isSelected) MolumulkPrimaryCoralRed else MolumulkCharcoal
+fun HomeScreenFilterChip(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    useNavySelectedStyle: Boolean = false
+) {
+    val selectedBlue = Color(0xFF1B0078)
+    val backgroundColor = when {
+        isSelected && useNavySelectedStyle -> selectedBlue
+        isSelected -> MolumulkLightCoralTint
+        else -> Color.White
+    }
+    val borderColor = when {
+        isSelected && useNavySelectedStyle -> selectedBlue
+        isSelected -> MolumulkPrimaryCoralRed
+        else -> MolumulkBorderDivider
+    }
+    val contentColor = when {
+        isSelected && useNavySelectedStyle -> Color.White
+        isSelected -> MolumulkPrimaryCoralRed
+        else -> MolumulkCharcoal
+    }
 
     Box(
         modifier = Modifier
@@ -1265,7 +1313,7 @@ fun HomeScreenFilterChip(text: String, isSelected: Boolean, onClick: () -> Unit)
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppTextSemiBold(
                 text = text,
-                color = textColor,
+                color = contentColor,
                 fontSize = 13.sp
             )
             AppSpacerH(6)
@@ -1274,7 +1322,7 @@ fun HomeScreenFilterChip(text: String, isSelected: Boolean, onClick: () -> Unit)
                 modifier = Modifier
                     .size(9.dp)
                     .padding(top = 1.dp),
-                tint = textColor
+                tint = contentColor
             )
         }
     }
@@ -1307,11 +1355,13 @@ fun HomeScreenHeaderSection(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White)
+            .statusBarsPadding()
+            .padding(top = 8.dp, bottom = 8.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             HomeScreenSearchBar(
@@ -1323,7 +1373,6 @@ fun HomeScreenHeaderSection(
                 AppSpacerH(10)
                 Box(
                     modifier = Modifier
-                        .padding(bottom = 6.dp)
                         .size(44.dp)
                         .clip(CircleShape)
                         .background(MolumulkCharcoal)
@@ -1331,7 +1380,7 @@ fun HomeScreenHeaderSection(
                     contentAlignment = Alignment.Center
                 ) {
                     AppImage(
-                        resId = R.drawable.ic_view_map_figma,
+                        resId = R.drawable.new_map_home, //ic_view_map_figma
                         contentDescription = "Map view",
                         modifier = Modifier.size(20.dp)
                     )
@@ -1339,10 +1388,12 @@ fun HomeScreenHeaderSection(
             }
         }
 
+        AppSpacerV(8)
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LazyRow(
@@ -1372,7 +1423,8 @@ fun HomeScreenHeaderSection(
                     HomeScreenFilterChip(
                         text = chipText,
                         isSelected = isSelected,
-                        onClick = { onChipClick(chip) }
+                        onClick = { onChipClick(chip) },
+                        useNavySelectedStyle = true
                     )
                 }
             }

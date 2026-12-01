@@ -45,6 +45,7 @@ import com.app.propertyfinder.api.dto.response.RentVsBuyCalculateData
 import com.app.propertyfinder.api.dto.response.RentVsBuyCalculateRequest
 import com.app.propertyfinder.api.dto.response.RentVsBuyPaymentBreakdownResponseData
 import com.app.propertyfinder.api.dto.response.HistoricalTransactionsResponse
+import com.app.propertyfinder.api.dto.response.HomePageData
 import com.app.propertyfinder.api.network.ApiEnvelope
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -129,6 +130,9 @@ interface ApiService {
 
     @GET("master-data")
     suspend fun getMasterData(@Query("types") types: String): Response<ApiEnvelope<MasterDataResponse>>
+
+    @GET("home")
+    suspend fun getHomePage(): Response<ApiEnvelope<HomePageData>>
 
     @POST("properties/search")
     suspend fun getProperty(

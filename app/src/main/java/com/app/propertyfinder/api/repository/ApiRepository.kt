@@ -55,6 +55,7 @@ import com.app.propertyfinder.api.dto.response.RentVsBuyCalculateData
 import com.app.propertyfinder.api.dto.response.RentVsBuyCalculateRequest
 import com.app.propertyfinder.api.dto.response.RentVsBuyPaymentBreakdownResponseData
 import com.app.propertyfinder.api.dto.response.HistoricalTransactionsResponse
+import com.app.propertyfinder.api.dto.response.HomePageData
 
 class ApiRepository @Inject constructor(private val apiService: ApiService) {
     private suspend fun <T> safeApiCallll(apiCall: suspend () -> Response<T>): ApiResult<T> {
@@ -181,6 +182,10 @@ class ApiRepository @Inject constructor(private val apiService: ApiService) {
 
     suspend fun getMasterData(types: String): ApiResult<ApiEnvelope<MasterDataResponse>> {
         return safeApiCall { apiService.getMasterData(types) }
+    }
+
+    suspend fun getHomePage(): ApiResult<ApiEnvelope<HomePageData>> {
+        return safeApiCall { apiService.getHomePage() }
     }
     suspend fun propertyData(
         request: Map<String, Any>,

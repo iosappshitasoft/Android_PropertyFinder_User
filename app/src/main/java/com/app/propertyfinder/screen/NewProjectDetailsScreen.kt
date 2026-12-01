@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,11 +54,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -66,8 +70,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
@@ -83,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -146,6 +154,8 @@ data class DummyProperty(
     val location: String,
     val projectDetails: String,
     val price: String,
+    val priceAmount: String = "",
+    val priceCurrency: String = "",
 )
 
 data class AmenitiesItem(
@@ -264,7 +274,17 @@ fun NewProjectDetailsScreen(
     val titleText = project?.projectName ?: "Project"
     val locationText = listOfNotNull(project?.location?.city, project?.location?.zone).joinToString(", ")
         .ifBlank { project?.location?.address.orEmpty() }
-    val priceText = project?.launchPrice?.startingFrom?.let { "${it} ${project.launchPrice.currency ?: "AED"}" } ?: "Coming soon"
+    val priceAmountText = project?.launchPrice?.startingFrom?.toString().orEmpty()
+    val priceCurrencyText = if (priceAmountText.isNotBlank()) {
+        project?.launchPrice?.currency?.takeIf { it.isNotBlank() } ?: "AED"
+    } else {
+        ""
+    }
+    val priceText = when {
+        priceAmountText.isBlank() -> "Coming soon"
+        priceCurrencyText.isBlank() -> priceAmountText
+        else -> "$priceAmountText $priceCurrencyText"
+    }
     val descriptionText = project?.aboutProject ?: project?.description ?: ""
     val dummyProperty = DummyProperty(
         id = propertyId.toString(),
@@ -272,7 +292,9 @@ fun NewProjectDetailsScreen(
         title = titleText,
         location = locationText,
         projectDetails = descriptionText,
-        price = priceText
+        price = priceText,
+        priceAmount = priceAmountText,
+        priceCurrency = priceCurrencyText
     )
     val availableAmenities = remember(project?.amenities) {
         project?.amenities.orEmpty().map {
@@ -400,7 +422,19 @@ fun NewProjectDetailsScreen(
     val detailListState = rememberLazyListState()
     val sectionTabListState = rememberLazyListState()
     val detailScrollScope = rememberCoroutineScope()
-    var detailHeaderHeightPx by remember { mutableStateOf(0) }
+    var detailHeaderHeightPx by remember { mutableIntStateOf(0) }
+    var stickyHeaderBottomInRootPx by remember { mutableIntStateOf(0) }
+    var detailListTopInRootPx by remember { mutableIntStateOf(0) }
+    var detailListHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val detailBottomContentPadding = remember(detailListHeightPx, detailHeaderHeightPx, density) {
+        val extraPx = (detailListHeightPx - detailHeaderHeightPx).coerceAtLeast(0)
+        with(density) { extraPx.toDp() }.coerceAtLeast(16.dp)
+    }
+    fun stickyOverlapPx(): Int {
+        val measured = stickyHeaderBottomInRootPx - detailListTopInRootPx
+        return if (measured > 0) measured else detailHeaderHeightPx
+    }
     val detailLayout = fromScreen == "developer"
     val projectSectionIndex = remember(amenityNames.size, dummyAgency.size, similarProjectsList.size, detailLayout) {
         val map = linkedMapOf<String, Int>()
@@ -469,7 +503,11 @@ fun NewProjectDetailsScreen(
     }
     val activeSectionId by remember(projectSectionIndex) {
         derivedStateOf {
-            val anchorLine = if (showSectionTabs) detailHeaderHeightPx + 24 else 0
+            val anchorLine = if (showSectionTabs) {
+                stickyOverlapPx() + with(density) { 12.dp.roundToPx() }
+            } else {
+                0
+            }
             val visibleItems = detailListState.layoutInfo.visibleItemsInfo
             val currentIndex = visibleItems.lastOrNull { it.offset <= anchorLine }?.index
                 ?: detailListState.firstVisibleItemIndex
@@ -479,8 +517,27 @@ fun NewProjectDetailsScreen(
     fun scrollToDetailSection(sectionId: String) {
         val index = projectSectionIndex[sectionId] ?: return
         detailScrollScope.launch {
-            val offset = if (sectionId == "gallery") 0 else -detailHeaderHeightPx
-            detailListState.animateScrollToItem(index, scrollOffset = offset)
+            if (sectionId == "gallery") {
+                detailListState.animateScrollToItem(0)
+                return@launch
+            }
+
+            // Jump to section so sticky tabs appear, then place heading just below them.
+            detailListState.scrollToItem(index)
+
+            snapshotFlow { showSectionTabs }.first { it }
+            withFrameNanos { }
+            withFrameNanos { }
+
+            val gapPx = with(density) { 12.dp.roundToPx() }
+            val targetTop = stickyOverlapPx().coerceAtLeast(1) + gapPx
+            val itemOffset = detailListState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.index == index }
+                ?.offset
+            val delta = ((itemOffset ?: 0) - targetTop).toFloat()
+            if (kotlin.math.abs(delta) > 1f) {
+                detailListState.animateScrollBy(delta)
+            }
         }
     }
 
@@ -490,8 +547,13 @@ fun NewProjectDetailsScreen(
         Box(modifier = Modifier.fillMaxSize().weight(1f)) {
             LazyColumn(
                 state = detailListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { detailListHeightPx = it.height }
+                    .onGloballyPositioned { coordinates ->
+                        detailListTopInRootPx = coordinates.boundsInRoot().top.roundToInt()
+                    },
+                contentPadding = PaddingValues(bottom = detailBottomContentPadding)
             ) {
                 item {
                     val mediaHeight = 280.dp + systemBarsHeight
@@ -686,7 +748,7 @@ fun NewProjectDetailsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
-                                .padding(top = 7.dp, bottom = 16.dp)
+                                .padding(top = 16.dp, bottom = 16.dp)
                         ) {
                             DetailSectionHeading(text = stringResource(R.string.amenities))
                             AppSpacerV(10)
@@ -878,6 +940,7 @@ fun NewProjectDetailsScreen(
                     .statusBarsPadding()
                     .onGloballyPositioned { coordinates ->
                         detailHeaderHeightPx = coordinates.size.height
+                        stickyHeaderBottomInRootPx = coordinates.boundsInRoot().bottom.roundToInt()
                     }
             ) {
             Row(
@@ -1252,16 +1315,46 @@ fun PropertyDetailsSection(
                 .padding(horizontal = 16.dp)
         ) {
             AppSpacerV(6)
-            Text(
-                text = dummyProperty.price,
-                color = Color(0xFF1B0078),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = LiberationSans,
-                letterSpacing = (-0.55).sp,
-                lineHeight = 30.25.sp,
-                style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val amount = dummyProperty.priceAmount
+                val currency = dummyProperty.priceCurrency
+                if (amount.isNotBlank()) {
+                    Text(
+                        text = amount,
+                        color = Color(0xFF1B0078),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = LiberationSans,
+                        letterSpacing = (-0.55).sp,
+                        lineHeight = 30.25.sp,
+                        style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+                    )
+                    if (currency.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = currency,
+                            color = Color(0xFF1B0078),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = LiberationSans,
+                            letterSpacing = (-0.55).sp,
+                            lineHeight = 30.25.sp,
+                            style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+                        )
+                    }
+                } else {
+                    Text(
+                        text = dummyProperty.price,
+                        color = Color(0xFF1B0078),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = LiberationSans,
+                        letterSpacing = (-0.55).sp,
+                        lineHeight = 30.25.sp,
+                        style = TextStyle(lineHeightStyle = DetailMiddleLineHeight)
+                    )
+                }
+            }
             AppSpacerV(6)
             Text(
                 text = dummyProperty.title,
@@ -1450,12 +1543,12 @@ private fun formatProjectArea(layouts: List<ProjectUnitLayout>): String {
 }
 
 private fun openProjectWhatsApp(context: Context, rawPhone: String) {
-    val phone = rawPhone.trim()
-    if (phone.isEmpty()) {
+    val digits = rawPhone.filter { it.isDigit() }
+    if (digits.isEmpty()) {
         CustomToastMessage.showError(context, "Developer phone number is not available")
         return
     }
-    val waUri = Uri.parse("https://wa.me/${phone.removePrefix("+")}")
+    val waUri = Uri.parse("https://wa.me/$digits")
     val waIntent = Intent(Intent.ACTION_VIEW, waUri).apply { setPackage("com.whatsapp") }
     val waBusinessIntent = Intent(Intent.ACTION_VIEW, waUri).apply { setPackage("com.whatsapp.w4b") }
     try {
@@ -1464,18 +1557,26 @@ private fun openProjectWhatsApp(context: Context, rawPhone: String) {
         try {
             context.startActivity(waBusinessIntent)
         } catch (_: Exception) {
-            CustomToastMessage.showError(context, "WhatsApp is not installed on this device")
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, waUri))
+            } catch (_: Exception) {
+                CustomToastMessage.showError(context, "WhatsApp is not available on this device")
+            }
         }
     }
 }
 
 private fun openProjectDialer(context: Context, rawPhone: String) {
-    val phone = rawPhone.trim()
+    val phone = rawPhone.filter { it.isDigit() || it == '+' }
     if (phone.isEmpty()) {
         CustomToastMessage.showError(context, "Developer phone number is not available")
         return
     }
-    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+    try {
+        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+    } catch (_: Exception) {
+        CustomToastMessage.showError(context, "Unable to open the phone dialer")
+    }
 }
 
 @Composable
