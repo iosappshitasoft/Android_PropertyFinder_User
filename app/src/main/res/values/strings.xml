@@ -55,6 +55,11 @@
     <string name="verifying">Verifying…</string>
     <string name="verified">Verified</string>
     <string name="verify">Verify</string>
+    <string name="email_or_phone">Email or phone number</string>
+    <string name="enter_email_or_phone">Enter email or phone number</string>
+    <string name="enter_the_6_digit_code_sent_to_your_phone">Enter the 6-digit code sent to your phone</string>
+    <string name="didnt_receive_otp">Didn\'t receive the code? </string>
+    <string name="confirm">Confirm</string>
     <string name="details_title">For greater experience , please\nadd the following details</string>
     <string name="country">Country</string>
     <string name="select_country">Select country</string>
@@ -154,6 +159,12 @@
     <string name="first_name">First name</string>
     <string name="last_name">Last name</string>
     <string name="mobile_number">Mobile number</string>
+    <string name="change_number">Change number</string>
+    <string name="please_change_number_to_verify">Please tap Change number to verify the new mobile number</string>
+    <string name="please_verify_mobile_number">Please verify the mobile number</string>
+    <string name="verify_phone">Verify Phone</string>
+    <string name="enter_6_digit_verification_code_sent_to">Enter 6 digit verification code we have sent to</string>
+    <string name="didnt_receive_message">Didn\'t receive the message?</string>
     <string name="delete_my_account">Delete my account</string>
     <string name="save">Save</string>
     <string name="profile_changed_done">Your profile Changes done</string>

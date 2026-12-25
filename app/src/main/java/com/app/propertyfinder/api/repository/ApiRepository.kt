@@ -127,6 +127,12 @@ class ApiRepository @Inject constructor(private val apiService: ApiService) {
     suspend fun verifyOtp(request: Map<String, Any>): ApiResult<ApiEnvelope<VerifyOtpResponse>> {
         return safeApiCall { apiService.verifyOtp(request) }
     }
+    suspend fun sendPhoneOtp(token: String, request: Map<String, Any>): ApiResult<ApiEnvelope<SentOtpResponse>> {
+        return safeApiCall { apiService.sendPhoneOtp("Bearer $token", request) }
+    }
+    suspend fun verifyPhoneOtp(token: String, request: Map<String, Any>): ApiResult<ApiEnvelope<ProfileData>> {
+        return safeApiCall { apiService.verifyPhoneOtp("Bearer $token", request) }
+    }
     suspend fun resetPass(request: Map<String, Any>): ApiResult<ApiEnvelope<VerifyOtpResponse>> {
         return safeApiCall { apiService.resetPassword(request) }
     }

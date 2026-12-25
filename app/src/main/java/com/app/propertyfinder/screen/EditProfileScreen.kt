@@ -70,9 +70,13 @@ import com.app.propertyfinder.api.network.ApiResult
 import com.app.propertyfinder.api.viewmodel.AuthViewModel
 import com.app.propertyfinder.api.viewmodel.PropertyViewModel
 import com.app.propertyfinder.utils.Constants
+import com.app.propertyfinder.utils.CustomToastMessage
 import com.app.propertyfinder.utils.FileUtils
 import com.app.propertyfinder.utils.PrefUtils
+import com.app.propertyfinder.utils.buildInternationalPhoneNumber
+import com.app.propertyfinder.utils.normalizePhoneCode
 import com.app.propertyfinder.ui.alerts.ConfirmationAlert
+import com.app.propertyfinder.ui.components.PhoneOtpVerificationDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -94,6 +98,13 @@ fun EditProfileScreen(navController: NavController) {
     val snackbarManager = rememberSnackbarManager()
     var snackbarColor by remember { mutableStateOf(PrimaryColor) }
     var showSuccessBanner by remember { mutableStateOf(false) }
+    var verifiedLocalPhone by remember { mutableStateOf("") }
+    var verifiedPhoneCode by remember { mutableStateOf("") }
+    var showPhoneOtpDialog by remember { mutableStateOf(false) }
+    var phoneOtpTarget by remember { mutableStateOf("") }
+    var phoneOtpStatusMessage by remember { mutableStateOf<String?>(null) }
+    var phoneOtpStatusSuccess by remember { mutableStateOf(false) }
+    var isPhoneOtpVerifying by remember { mutableStateOf(false) }
 
     val viewModel: PropertyViewModel = hiltViewModel()
     val authViewModel: AuthViewModel = hiltViewModel()
@@ -145,10 +156,7 @@ fun EditProfileScreen(navController: NavController) {
         } ?: false
     }
 
-    LaunchedEffect(Unit) {
-        // Load countries/languages for the bottom sheet
-        viewModel.getMasterData("languages,countries") { /* ignore master data errors here */ }
-
+    fun reloadProfile() {
         val isLoggedIn = PrefUtils.getString(Constants.TAG_LOGIN, "") == Constants.LOGIN_USER
         if (isLoggedIn) {
             TokenManager.accessToken = PrefUtils.getString(Constants.TAG_ACCESS_TOKEN, "").toString()
@@ -166,15 +174,24 @@ fun EditProfileScreen(navController: NavController) {
         }
     }
 
+    LaunchedEffect(Unit) {
+        // Load countries/languages for the bottom sheet
+        viewModel.getMasterData("languages,countries") { /* ignore master data errors here */ }
+        reloadProfile()
+    }
+
     LaunchedEffect(userProfile, countryOptions) {
         if (userProfile != null) {
             firstName = userProfile.firstName.orEmpty()
             lastName = userProfile.lastName.orEmpty()
             email = userProfile.email.orEmpty()
             val profilePhoneCode = userProfile.phoneCode.orEmpty()
-            mobileNumber = userProfile.phoneNumberWithoutCode.orEmpty().ifBlank {
-                stripCountryCode(userProfile.phoneNumber.orEmpty(), profilePhoneCode)
-            }
+            mobileNumber = stripCountryCode(
+                userProfile.phoneNumberWithoutCode.orEmpty().ifBlank {
+                    userProfile.phoneNumber.orEmpty()
+                },
+                profilePhoneCode
+            )
 
             val apiCountryName = userProfile.country?.name.orEmpty()
             if (apiCountryName.isNotBlank()) {
@@ -222,6 +239,261 @@ fun EditProfileScreen(navController: NavController) {
             },
             countries = countryOptions
         )
+    }
+
+    fun originalLocalPhone(): String {
+        val profile = userProfile ?: return ""
+        val initialCode = profile.phoneCode.orEmpty()
+        return profile.phoneNumberWithoutCode.orEmpty().ifBlank {
+            stripCountryCode(profile.phoneNumber.orEmpty(), initialCode)
+        }.filter(Char::isDigit)
+    }
+
+    fun currentPhoneCode(): String {
+        return normalizePhoneCode(
+            selectedCountryPhoneCode.ifBlank { userProfile?.phoneCode.orEmpty() }
+        )
+    }
+
+    fun matchesOriginalPhone(): Boolean {
+        val profile = userProfile ?: return false
+        return mobileNumber.filter(Char::isDigit) == originalLocalPhone() &&
+            currentPhoneCode() == normalizePhoneCode(profile.phoneCode.orEmpty())
+    }
+
+    fun matchesSessionVerifiedPhone(): Boolean {
+        return verifiedLocalPhone.isNotBlank() &&
+            mobileNumber.filter(Char::isDigit) == verifiedLocalPhone.filter(Char::isDigit) &&
+            currentPhoneCode() == normalizePhoneCode(verifiedPhoneCode)
+    }
+
+    val showPhoneVerifiedTick = (userProfile?.isPhoneVerified == true && matchesOriginalPhone()) ||
+        matchesSessionVerifiedPhone()
+
+    fun phoneNumberChanged(): Boolean {
+        if (userProfile == null) return mobileNumber.isNotBlank()
+        val changed = !matchesOriginalPhone()
+        if (!changed) return false
+        return !matchesSessionVerifiedPhone()
+    }
+
+    fun saveProfile() {
+        var isValid = true
+        if (firstName.isBlank()) {
+            firstNameError = "Kindly enter a first name"
+            isValid = false
+        }
+        if (lastName.isBlank()) {
+            lastNameError = "Kindly enter a last name"
+            isValid = false
+        }
+        if (mobileNumber.isBlank()) {
+            mobileError = "Kindly enter the mobile number"
+            isValid = false
+        } else if (mobileNumber.length < 8) {
+            mobileError = "kindly enter a valid mobile number"
+            isValid = false
+        }
+
+        val selectedCountryId = selectedCountryObj?._id.orEmpty()
+        if (selectedCountryId.isBlank()) {
+            isValid = false
+            scope.launch { snackbarManager.showError("Please select a valid country") }
+        }
+        val phoneCodeForSave = selectedCountryPhoneCode
+        if (phoneCodeForSave.isBlank()) {
+            isValid = false
+            scope.launch { snackbarManager.showError("Please select a valid phone code") }
+        }
+
+        if (!isValid) return
+
+        val localPhoneForSave = stripCountryCode(mobileNumber, phoneCodeForSave)
+
+        val performUpdate = {
+            val request = UpdateProfileRequest(
+                firstName = firstName.trim(),
+                lastName = lastName.trim(),
+                phoneNumber = localPhoneForSave.filter(Char::isDigit),
+                countryId = selectedCountryId,
+                phoneCode = phoneCodeForSave,
+                phoneNumberWithoutCode = localPhoneForSave.filter(Char::isDigit)
+            )
+            authViewModel.updateUserProfile(
+                token = TokenManager.accessToken,
+                request = request
+            ) { result ->
+                isLoading = false
+                when (result) {
+                    is ApiResult.Success -> {
+                        val successMessage = context.getString(R.string.saved_successfully)
+                        verifiedLocalPhone = ""
+                        verifiedPhoneCode = ""
+                        CustomToastMessage.showSuccess(context, successMessage)
+                        scope.launch {
+                            showSuccessBanner = true
+                            delay(1500)
+                            showSuccessBanner = false
+                            navController.popBackStack()
+                        }
+                    }
+                    is ApiResult.Error -> {
+                        scope.launch {
+                            snackbarColor = Color.Red
+                            snackbarManager.showError(result.message)
+                        }
+                    }
+                }
+            }
+        }
+
+        val localImageUri = cropImageUri?.value
+        val needsUpload = localImageUri?.startsWith("content://") == true ||
+            localImageUri?.startsWith("file://") == true
+
+        isLoading = true
+        if (needsUpload) {
+            val uri = Uri.parse(localImageUri!!)
+            val imagePart = FileUtils.createProfilePicturePart(context, uri)
+            if (imagePart != null) {
+                authViewModel.uploadProfilePicture(
+                    token = TokenManager.accessToken,
+                    profilePicture = imagePart
+                ) { uploadResult ->
+                    when (uploadResult) {
+                        is ApiResult.Success -> performUpdate()
+                        is ApiResult.Error -> {
+                            isLoading = false
+                            scope.launch {
+                                snackbarColor = Color.Red
+                                snackbarManager.showError("Image upload failed: ${uploadResult.message}")
+                            }
+                        }
+                    }
+                }
+            } else {
+                isLoading = false
+                scope.launch {
+                    snackbarColor = Color.Red
+                    snackbarManager.showError("Unable to process selected image")
+                }
+            }
+        } else {
+            performUpdate()
+        }
+    }
+
+    fun sendProfilePhoneOtp(
+        showStatusInDialog: Boolean = false,
+        onSuccess: () -> Unit
+    ) {
+        val token = TokenManager.accessToken.trim()
+        if (token.isBlank()) {
+            val message = "Please log in again"
+            if (showStatusInDialog) {
+                phoneOtpStatusMessage = message
+                phoneOtpStatusSuccess = false
+            } else {
+                scope.launch { snackbarManager.showError(message) }
+            }
+            return
+        }
+        val code = currentPhoneCode()
+        val localPhone = stripCountryCode(mobileNumber, code)
+        val fullPhone = buildInternationalPhoneNumber(code, localPhone)
+        isLoading = true
+        authViewModel.sendPhoneOtp(
+            token = token,
+            request = hashMapOf(
+                "phoneNumber" to fullPhone,
+                "phoneCode" to code
+            )
+        ) { result ->
+            isLoading = false
+            when (result) {
+                is ApiResult.Success -> {
+                    phoneOtpTarget = fullPhone
+                    phoneOtpStatusMessage = result.body.message ?: "OTP sent to your phone"
+                    phoneOtpStatusSuccess = true
+                    onSuccess()
+                }
+                is ApiResult.Error -> {
+                    if (showStatusInDialog) {
+                        phoneOtpStatusMessage = result.message
+                        phoneOtpStatusSuccess = false
+                    } else {
+                        scope.launch {
+                            snackbarColor = Color.Red
+                            snackbarManager.showError(result.message)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun startPhoneVerify() {
+        var isValid = true
+        if (mobileNumber.isBlank()) {
+            mobileError = "Kindly enter the mobile number"
+            isValid = false
+        } else if (mobileNumber.length < 8) {
+            mobileError = "kindly enter a valid mobile number"
+            isValid = false
+        }
+        if (currentPhoneCode().isBlank()) {
+            isValid = false
+            scope.launch { snackbarManager.showError("Please select a valid phone code") }
+        }
+        if (!isValid) return
+        sendProfilePhoneOtp {
+            showPhoneOtpDialog = true
+        }
+    }
+
+    fun resendProfilePhoneOtp(onSuccess: () -> Unit) {
+        sendProfilePhoneOtp(showStatusInDialog = true, onSuccess = onSuccess)
+    }
+
+    fun verifyProfilePhoneOtp(otp: String) {
+        val token = TokenManager.accessToken.trim()
+        if (token.isBlank()) {
+            phoneOtpStatusMessage = "Please log in again"
+            phoneOtpStatusSuccess = false
+            return
+        }
+        val code = currentPhoneCode()
+        val localPhone = stripCountryCode(mobileNumber, code)
+        val fullPhone = buildInternationalPhoneNumber(code, localPhone)
+        isPhoneOtpVerifying = true
+        phoneOtpStatusMessage = null
+        authViewModel.verifyPhoneOtp(
+            token = token,
+            request = hashMapOf(
+                "phoneNumber" to fullPhone,
+                "phoneCode" to code,
+                "otp" to otp
+            )
+        ) { result ->
+            isPhoneOtpVerifying = false
+            when (result) {
+                is ApiResult.Success -> {
+                    verifiedLocalPhone = localPhone.filter(Char::isDigit)
+                    verifiedPhoneCode = code
+                    showPhoneOtpDialog = false
+                    phoneOtpStatusMessage = null
+                    phoneOtpStatusSuccess = false
+                    CustomToastMessage.showSuccess(
+                        context,
+                        result.body.message ?: "Phone number verified successfully"
+                    )
+                }
+                is ApiResult.Error -> {
+                    phoneOtpStatusMessage = result.message
+                    phoneOtpStatusSuccess = false
+                }
+            }
+        }
     }
 
     if (showDeleteAlert) {
@@ -432,17 +704,9 @@ fun EditProfileScreen(navController: NavController) {
                         .height(MolumulkDimens.SearchFieldHeight)
                         .border(1.dp, mobileBorderColor, RoundedCornerShape(MolumulkDimens.InputCornerRadius))
                         .background(Color.White, RoundedCornerShape(MolumulkDimens.InputCornerRadius))
-                        .padding(horizontal = 12.dp),
+                        .padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (selectedCountryPhoneCode.isNotBlank()) {
-                        AppTextRegular(
-                            text = selectedCountryPhoneCode,
-                            fontSize = 14.sp,
-                            color = TextPrimary
-                        )
-                        AppSpacerH(8)
-                    }
                     AppBasicTextField(
                         value = mobileNumber,
                         onValueChange = {
@@ -454,7 +718,7 @@ fun EditProfileScreen(navController: NavController) {
                             color = TextPrimary
                         ),
                         keyboardType = KeyboardType.Number,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f),
                         decorationBox = { innerTextField ->
                             Box(
                                 modifier = Modifier.fillMaxSize(),
@@ -464,6 +728,34 @@ fun EditProfileScreen(navController: NavController) {
                             }
                         }
                     )
+                    if (showPhoneVerifiedTick) {
+                        AppIcon(
+                            resId = R.drawable.ic_verified_green,
+                            contentDescription = "Verified",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isLoading) {
+                                        MolumulkPrimaryCoralRed.copy(alpha = 0.5f)
+                                    } else {
+                                        MolumulkPrimaryCoralRed
+                                    }
+                                )
+                                .clickable(enabled = !isLoading) { startPhoneVerify() }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppTextMedium(
+                                text = stringResource(R.string.verify),
+                                color = Color.White,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
                 }
             }
             if (mobileError != null) {
@@ -552,102 +844,14 @@ fun EditProfileScreen(navController: NavController) {
             PrimaryRoundButton(
                 text = stringResource(R.string.save),
                 onClick = {
-                    var isValid = true
-                    if (firstName.isBlank()) {
-                        firstNameError = "Kindly enter a first name"
-                        isValid = false
-                    }
-                    if (lastName.isBlank()) {
-                        lastNameError = "Kindly enter a last name"
-                        isValid = false
-                    }
-                    if (mobileNumber.isBlank()) {
-                        mobileError = "Kindly enter the mobile number"
-                        isValid = false
-                    } else if (mobileNumber.length < 8) {
-                        mobileError = "kindly enter a valid mobile number"
-                        isValid = false
-                    }
-
-                    val selectedCountryId = selectedCountryObj?._id.orEmpty()
-                    if (selectedCountryId.isNullOrBlank()) {
-                        isValid = false
-                        scope.launch { snackbarManager.showError("Please select a valid country") }
-                    }
-                    if (selectedCountryPhoneCode.isBlank()) {
-                        isValid = false
-                        scope.launch { snackbarManager.showError("Please select a valid phone code") }
-                    }
-
-                    if (isValid) {
-                        isLoading = true
-
-                        val performUpdate = {
-                            val request = UpdateProfileRequest(
-                                firstName = firstName.trim(),
-                                lastName = lastName.trim(),
-                                phoneNumber = mobileNumber.filter(Char::isDigit),
-                                countryId = selectedCountryId,
-                                phoneCode = selectedCountryPhoneCode,
-                                phoneNumberWithoutCode = mobileNumber.filter(Char::isDigit)
+                    if (phoneNumberChanged()) {
+                        scope.launch {
+                            snackbarManager.showError(
+                                context.getString(R.string.please_verify_mobile_number)
                             )
-                            authViewModel.updateUserProfile(
-                                token = TokenManager.accessToken,
-                                request = request
-                            ) { result ->
-                                isLoading = false
-                                when (result) {
-                                    is ApiResult.Success -> {
-                                        scope.launch {
-                                            showSuccessBanner = true
-                                            delay(1500)
-                                            showSuccessBanner = false
-                                            navController.popBackStack()
-                                        }
-                                    }
-                                    is ApiResult.Error -> {
-                                        scope.launch {
-                                            snackbarColor = Color.Red
-                                            snackbarManager.showError(result.message)
-                                        }
-                                    }
-                                }
-                            }
                         }
-
-                        val localImageUri = cropImageUri?.value
-                        val needsUpload = localImageUri?.startsWith("content://") == true || 
-                                          localImageUri?.startsWith("file://") == true
-
-                        if (needsUpload) {
-                            val uri = Uri.parse(localImageUri!!)
-                            val imagePart = FileUtils.createProfilePicturePart(context, uri)
-                            if (imagePart != null) {
-                                authViewModel.uploadProfilePicture(
-                                    token = TokenManager.accessToken,
-                                    profilePicture = imagePart
-                                ) { uploadResult ->
-                                    when (uploadResult) {
-                                        is ApiResult.Success -> performUpdate()
-                                        is ApiResult.Error -> {
-                                            isLoading = false
-                                            scope.launch {
-                                                snackbarColor = Color.Red
-                                                snackbarManager.showError("Image upload failed: ${uploadResult.message}")
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                isLoading = false
-                                scope.launch {
-                                    snackbarColor = Color.Red
-                                    snackbarManager.showError("Unable to process selected image")
-                                }
-                            }
-                        } else {
-                            performUpdate()
-                        }
+                    } else {
+                        saveProfile()
                     }
                 },
                 modifier = Modifier
@@ -661,6 +865,26 @@ fun EditProfileScreen(navController: NavController) {
 
             AppSpacerV(20)
         }
+    }
+
+    if (showPhoneOtpDialog) {
+        PhoneOtpVerificationDialog(
+            phoneNumber = phoneOtpTarget,
+            isVerifying = isPhoneOtpVerifying,
+            statusMessage = phoneOtpStatusMessage,
+            isStatusSuccess = phoneOtpStatusSuccess,
+            onDismiss = {
+                if (!isPhoneOtpVerifying) {
+                    showPhoneOtpDialog = false
+                    phoneOtpStatusMessage = null
+                    phoneOtpStatusSuccess = false
+                }
+            },
+            onVerify = { otp -> verifyProfilePhoneOtp(otp) },
+            onResend = { onSuccess ->
+                resendProfilePhoneOtp { onSuccess() }
+            }
+        )
     }
 }
 

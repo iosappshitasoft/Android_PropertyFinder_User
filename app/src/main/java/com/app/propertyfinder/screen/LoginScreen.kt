@@ -5,6 +5,7 @@ import android.util.Base64
 import android.util.Patterns
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +28,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,11 +65,14 @@ import com.app.propertyfinder.R
 import com.app.propertyfinder.api.dto.response.PushNotificationRegisterRequest
 import com.app.propertyfinder.api.network.ApiResult
 import com.app.propertyfinder.api.viewmodel.AuthViewModel
+import com.app.propertyfinder.api.viewmodel.PropertyViewModel
 import com.app.propertyfinder.api.viewmodel.PushNotificationViewModel
 import com.app.propertyfinder.navigation.Route
 import com.app.propertyfinder.ui.components.AppEditText
 import com.app.propertyfinder.ui.components.AppIcon
 import com.app.propertyfinder.ui.components.AppImage
+import com.app.propertyfinder.ui.components.AppSubComposeAsyncImage
+import com.app.propertyfinder.ui.components.AppTextMedium
 import com.app.propertyfinder.ui.components.AppLoader
 import com.app.propertyfinder.ui.components.AppSpacerH
 import com.app.propertyfinder.ui.components.AppSpacerV
@@ -88,6 +97,8 @@ import com.app.propertyfinder.utils.Constants
 import com.app.propertyfinder.utils.DeviceInfoUtils
 import com.app.propertyfinder.utils.PrefUtils
 import com.app.propertyfinder.utils.CustomToastMessage
+import com.app.propertyfinder.utils.buildInternationalPhoneNumber
+import com.app.propertyfinder.utils.normalizePhoneCode
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -100,15 +111,20 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.app.propertyfinder.ui.components.AppLoadingDialog
 import com.app.propertyfinder.ui.components.AppTextRegular
 import com.app.propertyfinder.ui.theme.FormLabelBlue
+import com.app.propertyfinder.ui.theme.TextPrimary
+import com.app.propertyfinder.ui.theme.TextSecondary
+import com.app.propertyfinder.ui.theme.UnfocusBorderColor
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import org.json.JSONObject
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
 
     val viewModel: AuthViewModel = hiltViewModel()
+    val propertyViewModel: PropertyViewModel = hiltViewModel()
 
     val pushNotificationViewModel: PushNotificationViewModel = hiltViewModel()
     val context = LocalContext.current
@@ -147,9 +163,32 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
     val isForgotPasswordState = remember { mutableStateOf(false) }
     val showOtpDialog = remember { mutableStateOf(false) }
     val shownewaccountOtpDialog = remember { mutableStateOf(false) }
+    val masterDataState by propertyViewModel.masterDataState.collectAsStateWithLifecycle()
+    val countryOptions = masterDataState.data?.data?.countries.orEmpty()
+    var forgotPhone by remember { mutableStateOf("") }
+    var forgotPhoneError by remember { mutableStateOf<String?>(null) }
+    var selectedForgotCountry by remember { mutableStateOf("India") }
+    var showForgotCountrySheet by remember { mutableStateOf(false) }
+    val forgotCountrySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val selectedForgotCountryObj = countryOptions.firstOrNull { it.name == selectedForgotCountry }
+    val selectedForgotPhoneCode = selectedForgotCountryObj?.phoneCode?.takeIf { it.isNotBlank() }.orEmpty()
+    val forgotPhoneMaxLength = selectedForgotCountryObj?.mobileNumberLength ?: 15
 
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(isForgotPasswordState.value) {
+        if (isForgotPasswordState.value && countryOptions.isEmpty()) {
+            propertyViewModel.getMasterData("countries") { }
+        }
+    }
+
+    LaunchedEffect(countryOptions) {
+        if (countryOptions.isNotEmpty() && countryOptions.none { it.name == selectedForgotCountry }) {
+            selectedForgotCountry = countryOptions.firstOrNull { it.code == "IN" }?.name
+                ?: countryOptions.first().name.orEmpty()
+        }
+    }
 
     val webClientId = stringResource(R.string.google_client_id)
     val credentialManager = CredentialManager.create(context)
@@ -174,6 +213,19 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
 //        navController.popBackStack()
         navController.navigate(Route.Welcome.route)
     }
+    if (showForgotCountrySheet) {
+        CountryBottomSheet(
+            onDismiss = { showForgotCountrySheet = false },
+            sheetState = forgotCountrySheetState,
+            selectedOption = selectedForgotCountry,
+            onOptionSelected = { selected ->
+                selectedForgotCountry = selected
+                showForgotCountrySheet = false
+            },
+            countries = countryOptions
+        )
+    }
+
     if (loginState.isLoading || sendOtpState.isLoading || registerState.isLoading) {
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)),
             contentAlignment = Alignment.Center) {
@@ -343,6 +395,73 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
                         text = stringResource(R.string.email_address),
                         color = MolumulkCharcoal
                     )*/
+                    if (isForgotPasswordState.value) {
+                        AppTextBold(
+                            text = stringResource(R.string.phone_number),
+                            fontSize = 14.sp,
+                            color = FormLabelBlue
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(56.dp)
+                                    .border(1.dp, UnfocusBorderColor, RoundedCornerShape(12.dp))
+                                    .background(Color.White, RoundedCornerShape(12.dp))
+                                    .clickable { showForgotCountrySheet = true }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    val flagUrl = selectedForgotCountryObj?.flag
+                                    if (!flagUrl.isNullOrBlank()) {
+                                        AppSubComposeAsyncImage(
+                                            model = flagUrl,
+                                            modifier = Modifier
+                                                .width(24.dp)
+                                                .height(17.dp)
+                                                .clip(RoundedCornerShape(2.dp)),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                    } else {
+                                        AppImage(
+                                            resId = R.drawable.welcome,
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    AppSpacerH(4)
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = TextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            AppSpacerH(12)
+                            AppEditText(
+                                hint = stringResource(R.string.enter_phone_number),
+                                value = forgotPhone,
+                                imeAction = ImeAction.Done,
+                                keyboardType = KeyboardType.Phone,
+                                onValueChange = {
+                                    forgotPhone = it.filter(Char::isDigit).take(forgotPhoneMaxLength)
+                                    forgotPhoneError = null
+                                },
+                                errorMessage = forgotPhoneError,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    } else {
                         AppTextBold(
                             text = stringResource(R.string.email_address),
                             fontSize = 14.sp,
@@ -361,6 +480,7 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
                         errorMessage = emailError,
                         maxLength = 30
                     )
+                    }
 
                     if (!isForgotPasswordState.value) {
                         Spacer(modifier = Modifier.height(16.dp))
@@ -388,6 +508,8 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
                             ForgotPasswordRow(
                                 onForgotPasswordClick = {
                                     isForgotPasswordState.value = true
+                                    emailError = null
+                                    forgotPhoneError = null
                                 },
                                 rememberMeChecked = rememberMe,
                                 onRememberMeChange = { rememberMe = it }
@@ -405,35 +527,49 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
                         cornerRadius = MolumulkDimens.PrimaryCtaRadius
                     ) {
                         if (isForgotPasswordState.value) {
-                            emailError = when {
-                                emailOrPhone.isBlank() -> {
+                            forgotPhoneError = when {
+                                forgotPhone.isBlank() -> {
                                     keyboardController?.hide()
-                                    errEmailRequired
+                                    "Kindly enter the mobile number"
                                 }
-                                !isValidForgotPasswordEmail(emailOrPhone) -> {
+                                forgotPhone.length < 8 -> {
                                     keyboardController?.hide()
-                                    errInvalidEmail
+                                    "kindly enter a valid mobile number"
+                                }
+                                selectedForgotPhoneCode.isBlank() -> {
+                                    keyboardController?.hide()
+                                    "Please select a valid phone code"
                                 }
                                 else -> null
                             }
 
-
-                            if (emailError != null) {
-                                CustomToastMessage.showError(context, emailError!!)
+                            if (forgotPhoneError != null) {
+                                CustomToastMessage.showError(context, forgotPhoneError!!)
                             } else {
-                                val request = hashMapOf<String, Any>(
-                                    "email" to emailOrPhone,
+                                val phoneNumber = buildInternationalPhoneNumber(
+                                    normalizePhoneCode(selectedForgotPhoneCode),
+                                    forgotPhone
                                 )
-                                viewModel.sendOtp(request){ response ->
+                                val request = hashMapOf<String, Any>(
+                                    "phoneNumber" to phoneNumber,
+                                )
+                                viewModel.sendOtp(request) { response ->
                                     when (response) {
                                         is ApiResult.Success -> {
-                                            showOtpDialog.value = true
-                                            CustomToastMessage.showSuccess(context, "success")
+                                            navController.currentBackStackEntry?.savedStateHandle?.apply {
+                                                set("otpPurpose", "forgot_password")
+                                                set("otpPhoneNumber", phoneNumber)
+                                                set("otpPhoneCode", normalizePhoneCode(selectedForgotPhoneCode))
+                                            }
+                                            navController.navigate(Route.PhoneOtp.route)
+                                            CustomToastMessage.showSuccess(
+                                                context,
+                                                response.body.message ?: "OTP sent successfully"
+                                            )
                                         }
 
                                         is ApiResult.Error -> {
-                                            val message = response.message
-                                            CustomToastMessage.showError(context, message)
+                                            CustomToastMessage.showError(context, response.message)
                                         }
                                     }
                                 }
@@ -587,16 +723,49 @@ fun LoginScreen(navController: NavController, isSignUp: Boolean = false) {
                                                         }
                                                     }
 
-                                                    navController.currentBackStackEntry?.savedStateHandle?.apply {
-                                                        set("contactFlow", "google")
-                                                        set("email", email)
-                                                        set("firstName", firstName)
-                                                        set("lastName", lastName)
-                                                        set("idToken", idToken)
-                                                        set("googlePhone", phoneNumber.orEmpty())
-                                                        set("userJson", userJsonObj.toString())
+                                                    viewModel.googleLogin(
+                                                        token = idToken,
+                                                        email = email,
+                                                        firstName = firstName,
+                                                        lastName = lastName,
+                                                        user = buildMap {
+                                                            for (key in userJsonObj.keys()) {
+                                                                if (!userJsonObj.isNull(key)) {
+                                                                    put(key, userJsonObj.get(key))
+                                                                }
+                                                            }
+                                                        }
+                                                    ) { response ->
+                                                        when (response) {
+                                                            is ApiResult.Success -> {
+                                                                val loginData = response.body.data
+                                                                val accessToken = loginData?.resolvedAccessToken().orEmpty()
+                                                                val refreshToken = loginData?.resolvedRefreshToken().orEmpty()
+                                                                PrefUtils.save(Constants.TAG_ACCESS_TOKEN, accessToken)
+                                                                PrefUtils.save(Constants.TAG_REFRESH_TOKEN, refreshToken)
+                                                                PrefUtils.save(Constants.TAG_LOGIN, Constants.LOGIN_USER)
+                                                                if (loginData?.user?.isPhoneVerified == true) {
+                                                                    navController.navigate(Route.HomeLanding.route) {
+                                                                        popUpTo(navController.graph.id) { inclusive = true }
+                                                                    }
+                                                                } else {
+                                                                    navController.currentBackStackEntry?.savedStateHandle?.apply {
+                                                                        set("contactFlow", "google")
+                                                                        set("email", email)
+                                                                        set("firstName", firstName)
+                                                                        set("lastName", lastName)
+                                                                        set("idToken", idToken)
+                                                                        set("googlePhone", phoneNumber.orEmpty())
+                                                                        set("userJson", userJsonObj.toString())
+                                                                    }
+                                                                    navController.navigate(Route.Contact_Details.route)
+                                                                }
+                                                            }
+                                                            is ApiResult.Error -> {
+                                                                Toast.makeText(context, response.message, Toast.LENGTH_LONG).show()
+                                                            }
+                                                        }
                                                     }
-                                                    navController.navigate(Route.Contact_Details.route)
 
                                                 } else {
                                                     Toast.makeText(context, "Unexpected credential type", Toast.LENGTH_LONG).show()

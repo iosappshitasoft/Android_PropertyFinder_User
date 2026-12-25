@@ -9,6 +9,7 @@ sealed class Route(val route: String) {
 
     object Change_Password : Route("Change password")
     object Contact_Details : Route("contact_details")
+    object PhoneOtp : Route("phone_otp")
     object Home : Route("home")
     /** Landing screen. [Home] stays the existing search results route. */
     object HomeLanding : Route("home_landing")

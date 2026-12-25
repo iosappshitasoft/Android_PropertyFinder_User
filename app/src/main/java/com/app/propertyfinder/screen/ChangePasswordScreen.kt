@@ -1,5 +1,6 @@
 package com.app.propertyfinder.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,9 +72,10 @@ fun ChangePasswordScreen(navController: NavController) {
     val context = LocalContext.current
     val resetPasswordState by viewModel.resetPasswordState.collectAsStateWithLifecycle()
     val snackbarManager = rememberSnackbarManager()
-
+ 
     val handle = navController.previousBackStackEntry?.savedStateHandle
     val email = handle?.get<String>("email").orEmpty()
+    val phoneNumber = handle?.get<String>("phoneNumber").orEmpty()
 
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -81,6 +83,17 @@ fun ChangePasswordScreen(navController: NavController) {
     var isSuccess by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var snackbarColor by remember { mutableStateOf(PrimaryColor) }
+
+    fun goToLoginStart() {
+        navController.navigate(Route.Login.route) {
+            popUpTo(Route.Login.route) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
+    BackHandler(enabled = isSuccess) {
+        goToLoginStart()
+    }
 
     if (resetPasswordState.isLoading) {
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)),
@@ -146,7 +159,9 @@ fun ChangePasswordScreen(navController: NavController) {
 
                     Row(
                         modifier = Modifier
-                            .clickable { navController.popBackStack() }
+                            .clickable {
+                                if (isSuccess) goToLoginStart() else navController.popBackStack()
+                            }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -241,15 +256,24 @@ fun ChangePasswordScreen(navController: NavController) {
                                     snackbarManager.showError(errorMessage!!)
                                 }
                                 else -> {
-                                    val request = hashMapOf<String, Any>(
-                                        "email" to email,
-                                        "phoneNumber" to "",
-                                        "newPassword" to newPassword,
-                                    )
+                                    val request = if (phoneNumber.isNotBlank()) {
+                                        hashMapOf<String, Any>(
+                                            "phoneNumber" to phoneNumber,
+                                            "newPassword" to newPassword,
+                                        )
+                                    } else {
+                                        hashMapOf<String, Any>(
+                                            "email" to email,
+                                            "phoneNumber" to "",
+                                            "newPassword" to newPassword,
+                                        )
+                                    }
                                     viewModel.resetPassword(request){ response ->
                                         when (response) {
                                             is ApiResult.Success -> {
                                                 errorMessage = null
+                                                newPassword = ""
+                                                confirmPassword = ""
                                                 isSuccess = true
                                             }
 
@@ -269,7 +293,7 @@ fun ChangePasswordScreen(navController: NavController) {
                             text = stringResource(R.string.back_to_login),
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
-                                .clickable { if (!isLoading) navController.popBackStack() },
+                                .clickable { if (!isLoading) goToLoginStart() },
                             fontSize = 16.sp,
                             color = Color.Black
                         )

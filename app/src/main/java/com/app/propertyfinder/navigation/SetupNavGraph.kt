@@ -48,6 +48,7 @@ import com.app.propertyfinder.screen.NetworkUnavailableScreen
 import com.app.propertyfinder.screen.NotificationSettingsScreen
 import com.app.propertyfinder.screen.NotificationsScreen
 import com.app.propertyfinder.screen.PaymentPlansScreen
+import com.app.propertyfinder.screen.PhoneOtpScreen
 import com.app.propertyfinder.screen.PriceMapScreen
 import com.app.propertyfinder.screen.ProfileImageScreen
 import com.app.propertyfinder.screen.ProjectDetailsScreen
@@ -130,6 +131,17 @@ fun SetupNavGraph(navController: NavHostController) {
             if (state == ConnectionState.Available) {
                 EnterAnimation {
                     ContactDetailsScreen(navController)
+                }
+            } else {
+                EnterAnimation {
+                    NetworkUnavailableScreen()
+                }
+            }
+        }
+        composable(Route.PhoneOtp.route) {
+            if (state == ConnectionState.Available) {
+                EnterAnimation {
+                    PhoneOtpScreen(navController)
                 }
             } else {
                 EnterAnimation {

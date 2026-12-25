@@ -56,6 +56,8 @@ import com.app.propertyfinder.ui.theme.UnfocusBorderColor
 import com.app.propertyfinder.utils.Constants
 import com.app.propertyfinder.utils.DeviceInfoUtils
 import com.app.propertyfinder.utils.PrefUtils
+import com.app.propertyfinder.utils.buildInternationalPhoneNumber
+import com.app.propertyfinder.utils.normalizePhoneCode
 import com.app.propertyfinder.utils.rememberSnackbarManager
 import com.google.firebase.messaging.FirebaseMessaging
 import com.hbb20.CountryCodePicker
@@ -102,7 +104,14 @@ private fun stripCountryCode(phoneNumber: String, phoneCode: String): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactDetailsScreen(navController: NavController) {
-    val handle = navController.previousBackStackEntry?.savedStateHandle
+    val contactEntry = remember(navController) {
+        navController.getBackStackEntry(Route.Contact_Details.route)
+    }
+    val loginHandle = remember(navController) {
+        navController.previousBackStackEntry?.savedStateHandle
+            ?: contactEntry.savedStateHandle
+    }
+    val handle = loginHandle
     val contactFlow = handle?.get<String>("contactFlow").orEmpty().ifBlank { "email" }
     val isGoogleFlow = contactFlow == "google"
 
@@ -134,13 +143,13 @@ fun ContactDetailsScreen(navController: NavController) {
     val snackbarManager = rememberSnackbarManager()
 
     var selectedCountryName by remember(selectCountryPlaceholder) {
-        mutableStateOf("")
+        mutableStateOf(contactEntry.savedStateHandle.get<String>("pendingCountry").orEmpty())
     }
     val selectedCountryObj = remember(selectedCountryName, countryOptions) {
         countryOptions.firstOrNull { it.name == selectedCountryName }
     }
     var selectedPhoneCountryName by remember(selectCountryPlaceholder) {
-        mutableStateOf("")
+        mutableStateOf(contactEntry.savedStateHandle.get<String>("pendingPhoneCountry").orEmpty())
     }
     val selectedPhoneCountryObj = remember(selectedPhoneCountryName, countryOptions) {
         countryOptions.firstOrNull { it.name == selectedPhoneCountryName }
@@ -168,11 +177,15 @@ fun ContactDetailsScreen(navController: NavController) {
         ?: 10
 
     var phoneNumber by remember(isGoogleFlow, googlePhoneRaw, countryMaxLength) {
-        mutableStateOf(googlePhoneRaw.filter(Char::isDigit).take(countryMaxLength))
+        mutableStateOf(
+            contactEntry.savedStateHandle.get<String>("pendingPhone")
+                ?: googlePhoneRaw.filter(Char::isDigit).take(countryMaxLength)
+        )
     }
 
     LaunchedEffect(isGoogleFlow, googlePhoneRaw, countryOptions, selectedPhoneCountryName) {
         if (!isGoogleFlow || googlePhoneRaw.isBlank() || countryOptions.isEmpty()) return@LaunchedEffect
+        if (!contactEntry.savedStateHandle.get<String>("pendingPhone").isNullOrBlank()) return@LaunchedEffect
         val c = countryOptions.firstOrNull { it.name == selectedPhoneCountryName } ?: return@LaunchedEffect
         phoneNumber = stripCountryCode(googlePhoneRaw, c.phoneCode.orEmpty()).take(12)
     }
@@ -180,6 +193,10 @@ fun ContactDetailsScreen(navController: NavController) {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var snackbarColor by remember { mutableStateOf(PrimaryColor) }
     var isGoogleFlowLoading by remember { mutableStateOf(false) }
+    var isPhoneOtpLoading by remember { mutableStateOf(false) }
+    val currentHandle = contactEntry.savedStateHandle
+    val phoneOtpVerified by currentHandle.getStateFlow("phone_otp_verified", false)
+        .collectAsStateWithLifecycle()
 
     val countrySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showCountrySheet by remember { mutableStateOf(false) }
@@ -226,7 +243,293 @@ fun ContactDetailsScreen(navController: NavController) {
         }
     }
 
-    val showBlockingLoader = registerState.isLoading || isGoogleFlowLoading
+    fun openPhoneOtpScreen(accessToken: String) {
+        val code = normalizePhoneCode(selectedCountryPhoneCode)
+        val fullPhone = buildInternationalPhoneNumber(code, phoneNumber)
+        isPhoneOtpLoading = true
+        authViewModel.sendPhoneOtp(
+            token = accessToken,
+            request = hashMapOf(
+                "phoneNumber" to fullPhone,
+                "phoneCode" to code
+            )
+        ) { result ->
+            isPhoneOtpLoading = false
+            isGoogleFlowLoading = false
+            when (result) {
+                is ApiResult.Success -> {
+                    currentHandle["pendingCountry"] = selectedCountryName
+                    currentHandle["pendingPhoneCountry"] = selectedPhoneCountryName
+                    currentHandle["pendingPhone"] = phoneNumber
+                    currentHandle["otpPurpose"] = "phone_verify"
+                    currentHandle["otpPhoneNumber"] = fullPhone
+                    currentHandle["otpPhoneCode"] = code
+                    currentHandle["phone_otp_verified"] = false
+                    navController.navigate(Route.PhoneOtp.route)
+                }
+                is ApiResult.Error -> snackbarManager.showError(result.message)
+            }
+        }
+    }
+
+    fun ensureTokenThenSendOtp() {
+        val savedAccessToken = PrefUtils.getString(Constants.TAG_ACCESS_TOKEN, "").orEmpty()
+            .ifBlank { TokenManager.accessToken }
+        if (savedAccessToken.isNotBlank()) {
+            TokenManager.accessToken = savedAccessToken
+            openPhoneOtpScreen(savedAccessToken)
+            return
+        }
+
+        if (isGoogleFlow) {
+            if (idToken.isBlank()) {
+                Toast.makeText(context, "Missing sign-in token", Toast.LENGTH_LONG).show()
+                return
+            }
+            isGoogleFlowLoading = true
+            authViewModel.googleLogin(
+                token = idToken,
+                email = email,
+                firstName = registerFirstName,
+                lastName = registerLastName,
+                user = userMapFromJson(userJson)
+            ) { response ->
+                when (response) {
+                    is ApiResult.Success -> {
+                        val loginData = response.body.data
+                        val accessToken = loginData?.tokens?.accessToken.toString()
+                        val refreshToken = loginData?.tokens?.refreshToken.toString()
+                        PrefUtils.save(Constants.TAG_ACCESS_TOKEN, accessToken)
+                        PrefUtils.save(Constants.TAG_REFRESH_TOKEN, refreshToken)
+                        PrefUtils.save(Constants.TAG_LOGIN, Constants.LOGIN_USER)
+                        TokenManager.accessToken = accessToken
+                        TokenManager.refreshToken = refreshToken
+                        openPhoneOtpScreen(accessToken)
+                    }
+                    is ApiResult.Error -> {
+                        isGoogleFlowLoading = false
+                        snackbarManager.showError(response.message)
+                    }
+                }
+            }
+            return
+        }
+
+        if (email.isBlank() || password.isBlank()) {
+            scope.launch { snackbarManager.showError("Session missing. Please login again.") }
+            navController.navigate(Route.Login.route)
+            return
+        }
+        authViewModel.login(
+            email = email,
+            phone = "",
+            password = password,
+            rememberMe = false
+        ) { loginResult ->
+            when (loginResult) {
+                is ApiResult.Success -> {
+                    val accessToken = loginResult.body.data?.tokens?.accessToken.orEmpty()
+                    val refreshToken = loginResult.body.data?.tokens?.refreshToken.orEmpty()
+                    if (accessToken.isBlank()) {
+                        snackbarManager.showError("Unable to continue. Please login again.")
+                        navController.navigate(Route.Login.route)
+                        return@login
+                    }
+                    PrefUtils.save(Constants.TAG_ACCESS_TOKEN, accessToken)
+                    PrefUtils.save(Constants.TAG_REFRESH_TOKEN, refreshToken)
+                    PrefUtils.save(Constants.TAG_LOGIN, Constants.LOGIN_USER)
+                    TokenManager.accessToken = accessToken
+                    TokenManager.refreshToken = refreshToken
+                    openPhoneOtpScreen(accessToken)
+                }
+                is ApiResult.Error -> snackbarManager.showError(loginResult.message)
+            }
+        }
+    }
+
+    fun continuePhoneNext() {
+        if (isGoogleFlow) {
+            val countryId = selectedCountryObj?._id.orEmpty()
+            if (countryId.isBlank()) {
+                scope.launch {
+                    snackbarManager.showError(
+                        context.getString(R.string.select_country_hint)
+                    )
+                }
+                return
+            }
+            if (idToken.isBlank()) {
+                Toast.makeText(context, "Missing sign-in token", Toast.LENGTH_LONG).show()
+                return
+            }
+            val userMap = userMapFromJson(userJson)
+            isGoogleFlowLoading = true
+            authViewModel.googleLogin(
+                token = idToken,
+                email = email,
+                firstName = registerFirstName,
+                lastName = registerLastName,
+                user = userMap
+            ) { response ->
+                when (response) {
+                    is ApiResult.Success -> {
+                        val loginData = response.body.data
+                        val accessToken =
+                            loginData?.tokens?.accessToken.toString()
+                        val refreshToken =
+                            loginData?.tokens?.refreshToken.toString()
+                        PrefUtils.save(Constants.TAG_ACCESS_TOKEN, accessToken)
+                        PrefUtils.save(Constants.TAG_REFRESH_TOKEN, refreshToken)
+                        PrefUtils.save(Constants.TAG_LOGIN, Constants.LOGIN_USER)
+                        TokenManager.accessToken = accessToken
+                        TokenManager.refreshToken = refreshToken
+
+                        val request = UpdateProfileRequest(
+                            firstName = registerFirstName.trim(),
+                            lastName = registerLastName.trim(),
+                            phoneNumber = phoneNumber.filter(Char::isDigit),
+                            countryId = countryId,
+                            phoneCode = selectedCountryPhoneCode,
+                            phoneNumberWithoutCode = phoneNumber.filter(Char::isDigit)
+                        )
+                        authViewModel.updateUserProfile(
+                            token = TokenManager.accessToken,
+                            request = request
+                        ) { updateResult ->
+                            isGoogleFlowLoading = false
+                            when (updateResult) {
+                                is ApiResult.Success -> {
+                                    registerFcmAndGoHome(accessToken)
+                                }
+                                is ApiResult.Error -> {
+                                    snackbarManager.showError(updateResult.message)
+                                }
+                            }
+                        }
+                    }
+                    is ApiResult.Error -> {
+                        isGoogleFlowLoading = false
+                        snackbarManager.showError(response.message)
+                    }
+                }
+            }
+        } else {
+            val countryId = selectedCountryObj?._id.orEmpty()
+            if (countryId.isBlank()) {
+                Log.d("TAG", "ContactDetailsScreen_profileApi_skip: countryId blank")
+                scope.launch {
+                    snackbarManager.showError(
+                        context.getString(R.string.select_country_hint)
+                    )
+                }
+                return
+            }
+            if (selectedCountryPhoneCode.isBlank()) {
+                Log.d("TAG", "ContactDetailsScreen_profileApi_skip: phoneCode blank")
+                scope.launch {
+                    snackbarManager.showError("Kindly select phone code")
+                }
+                return
+            }
+
+            val profileRequest = UpdateProfileRequest(
+                firstName = registerFirstName.trim(),
+                lastName = registerLastName.trim(),
+                phoneNumber = phoneNumber.filter(Char::isDigit),
+                countryId = countryId,
+                phoneCode = selectedCountryPhoneCode,
+                phoneNumberWithoutCode = phoneNumber.filter(Char::isDigit)
+            )
+
+            fun callUpdateProfile(accessToken: String) {
+                Log.d("TAG", "ContactDetailsScreen_proffileApicall_check: calling updateUserProfile")
+                authViewModel.updateUserProfile(
+                    token = accessToken,
+                    request = profileRequest
+                ) { updateResult ->
+                    when (updateResult) {
+                        is ApiResult.Success -> {
+                            Log.d("TAG", "ContactDetailsScreen_profileApi_success")
+                            snackbarManager.showSuccess(updateResult.body.message ?: "Profile updated")
+                            scope.launch {
+                                delay(600)
+                                navController.navigate(Route.Login.route)
+                            }
+                        }
+
+                        is ApiResult.Error -> {
+                            Log.d("TAG", "ContactDetailsScreen_profileApi_error: ${updateResult.message}")
+                            snackbarManager.showError(updateResult.message)
+                        }
+                    }
+                }
+            }
+
+            val savedAccessToken = PrefUtils.getString(Constants.TAG_ACCESS_TOKEN, "").orEmpty()
+            if (savedAccessToken.isNotBlank()) {
+                Log.d("TAG", "ContactDetailsScreen_profileApi_tokenFound: using saved token")
+                callUpdateProfile(savedAccessToken)
+            } else {
+                Log.d("TAG", "ContactDetailsScreen_profileApi_tokenMissing: trying login first")
+                if (email.isBlank() || password.isBlank()) {
+                    Log.d("TAG", "ContactDetailsScreen_profileApi_skip: email/password missing")
+                    scope.launch {
+                        snackbarManager.showError("Session missing. Please login again.")
+                    }
+                    navController.navigate(Route.Login.route)
+                    return
+                }
+
+                authViewModel.login(
+                    email = email,
+                    phone = "",
+                    password = password,
+                    rememberMe = false
+                ) { loginResult ->
+                    when (loginResult) {
+                        is ApiResult.Success -> {
+                            val loginData = loginResult.body.data
+                            val accessToken = loginData?.tokens?.accessToken.orEmpty()
+                            val refreshToken = loginData?.tokens?.refreshToken.orEmpty()
+                            if (accessToken.isBlank()) {
+                                Log.d("TAG", "ContactDetailsScreen_profileApi_loginSuccess_butTokenMissing")
+                                snackbarManager.showError("Unable to continue. Please login again.")
+                                navController.navigate(Route.Login.route)
+                                return@login
+                            }
+
+                            PrefUtils.save(Constants.TAG_ACCESS_TOKEN, accessToken)
+                            PrefUtils.save(Constants.TAG_REFRESH_TOKEN, refreshToken)
+                            PrefUtils.save(Constants.TAG_LOGIN, Constants.LOGIN_USER)
+                            TokenManager.accessToken = accessToken
+                            TokenManager.refreshToken = refreshToken
+                            Log.d("TAG", "ContactDetailsScreen_profileApi_loginSuccess: token saved")
+                            callUpdateProfile(accessToken)
+                        }
+
+                        is ApiResult.Error -> {
+                            Log.d("TAG", "ContactDetailsScreen_profileApi_loginError: ${loginResult.message}")
+                            snackbarManager.showError(loginResult.message)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(phoneOtpVerified, countryOptions, selectedCountryName, selectedPhoneCountryName) {
+        if (
+            phoneOtpVerified &&
+            countryOptions.isNotEmpty() &&
+            selectedCountryObj != null &&
+            selectedCountryPhoneCode.isNotBlank()
+        ) {
+            currentHandle["phone_otp_verified"] = false
+            continuePhoneNext()
+        }
+    }
+
+    val showBlockingLoader = registerState.isLoading || isGoogleFlowLoading || isPhoneOtpLoading
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (showCountrySheet) {
@@ -471,174 +774,19 @@ fun ContactDetailsScreen(navController: NavController) {
                                 scope.launch { snackbarManager.showError(errorMessage!!) }
                                 return@PrimaryRoundButton
                             }
-
-                            if (isGoogleFlow) {
-                                val countryId = selectedCountryObj?._id.orEmpty()
-                                if (countryId.isBlank()) {
-                                    scope.launch {
-                                        snackbarManager.showError(
-                                            context.getString(R.string.select_country_hint)
-                                        )
-                                    }
-                                    return@PrimaryRoundButton
+                            if (selectedCountryObj?._id.orEmpty().isBlank()) {
+                                scope.launch {
+                                    snackbarManager.showError(
+                                        context.getString(R.string.select_country_hint)
+                                    )
                                 }
-                                if (idToken.isBlank()) {
-                                    Toast.makeText(context, "Missing sign-in token", Toast.LENGTH_LONG).show()
-                                    return@PrimaryRoundButton
-                                }
-                                val userMap = userMapFromJson(userJson)
-                                isGoogleFlowLoading = true
-                                authViewModel.googleLogin(
-                                    token = idToken,
-                                    email = email,
-                                    firstName = registerFirstName,
-                                    lastName = registerLastName,
-                                    user = userMap
-                                ) { response ->
-                                    when (response) {
-                                        is ApiResult.Success -> {
-                                            val loginData = response.body.data
-                                            val accessToken =
-                                                loginData?.tokens?.accessToken.toString()
-                                            val refreshToken =
-                                                loginData?.tokens?.refreshToken.toString()
-                                            PrefUtils.save(Constants.TAG_ACCESS_TOKEN, accessToken)
-                                            PrefUtils.save(Constants.TAG_REFRESH_TOKEN, refreshToken)
-                                            PrefUtils.save(Constants.TAG_LOGIN, Constants.LOGIN_USER)
-                                            TokenManager.accessToken = accessToken
-                                            TokenManager.refreshToken = refreshToken
-
-                                            val request = UpdateProfileRequest(
-                                                firstName = registerFirstName.trim(),
-                                                lastName = registerLastName.trim(),
-                                                phoneNumber = phoneNumber.filter(Char::isDigit),
-                                                countryId = countryId,
-                                                phoneCode = selectedCountryPhoneCode,
-                                                phoneNumberWithoutCode = phoneNumber.filter(Char::isDigit)
-                                            )
-                                            authViewModel.updateUserProfile(
-                                                token = TokenManager.accessToken,
-                                                request = request
-                                            ) { updateResult ->
-                                                isGoogleFlowLoading = false
-                                                when (updateResult) {
-                                                    is ApiResult.Success -> {
-                                                        registerFcmAndGoHome(accessToken)
-                                                    }
-                                                    is ApiResult.Error -> {
-                                                        snackbarManager.showError(updateResult.message)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        is ApiResult.Error -> {
-                                            isGoogleFlowLoading = false
-                                            snackbarManager.showError(response.message)
-                                        }
-                                    }
-                                }
-                            } else {
-                                val countryId = selectedCountryObj?._id.orEmpty()
-                                if (countryId.isBlank()) {
-                                    Log.d("TAG", "ContactDetailsScreen_profileApi_skip: countryId blank")
-                                    scope.launch {
-                                        snackbarManager.showError(
-                                            context.getString(R.string.select_country_hint)
-                                        )
-                                    }
-                                    return@PrimaryRoundButton
-                                }
-                                if (selectedCountryPhoneCode.isBlank()) {
-                                    Log.d("TAG", "ContactDetailsScreen_profileApi_skip: phoneCode blank")
-                                    scope.launch {
-                                        snackbarManager.showError("Kindly select phone code")
-                                    }
-                                    return@PrimaryRoundButton
-                                }
-
-                                val profileRequest = UpdateProfileRequest(
-                                    firstName = registerFirstName.trim(),
-                                    lastName = registerLastName.trim(),
-                                    phoneNumber = phoneNumber.filter(Char::isDigit),
-                                    countryId = countryId,
-                                    phoneCode = selectedCountryPhoneCode,
-                                    phoneNumberWithoutCode = phoneNumber.filter(Char::isDigit)
-                                )
-
-                                fun callUpdateProfile(accessToken: String) {
-                                    Log.d("TAG", "ContactDetailsScreen_proffileApicall_check: calling updateUserProfile")
-                                    authViewModel.updateUserProfile(
-                                        token = accessToken,
-                                        request = profileRequest
-                                    ) { updateResult ->
-                                        when (updateResult) {
-                                            is ApiResult.Success -> {
-                                                Log.d("TAG", "ContactDetailsScreen_profileApi_success")
-                                                snackbarManager.showSuccess(updateResult.body.message ?: "Profile updated")
-                                                scope.launch {
-                                                    delay(600)
-                                                    navController.navigate(Route.Login.route)
-                                                }
-                                            }
-
-                                            is ApiResult.Error -> {
-                                                Log.d("TAG", "ContactDetailsScreen_profileApi_error: ${updateResult.message}")
-                                                snackbarManager.showError(updateResult.message)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                val savedAccessToken = PrefUtils.getString(Constants.TAG_ACCESS_TOKEN, "").orEmpty()
-                                if (savedAccessToken.isNotBlank()) {
-                                    Log.d("TAG", "ContactDetailsScreen_profileApi_tokenFound: using saved token")
-                                    callUpdateProfile(savedAccessToken)
-                                } else {
-                                    Log.d("TAG", "ContactDetailsScreen_profileApi_tokenMissing: trying login first")
-                                    if (email.isBlank() || password.isBlank()) {
-                                        Log.d("TAG", "ContactDetailsScreen_profileApi_skip: email/password missing")
-                                        scope.launch {
-                                            snackbarManager.showError("Session missing. Please login again.")
-                                        }
-                                        navController.navigate(Route.Login.route)
-                                        return@PrimaryRoundButton
-                                    }
-
-                                    authViewModel.login(
-                                        email = email,
-                                        phone = "",
-                                        password = password,
-                                        rememberMe = false
-                                    ) { loginResult ->
-                                        when (loginResult) {
-                                            is ApiResult.Success -> {
-                                                val loginData = loginResult.body.data
-                                                val accessToken = loginData?.tokens?.accessToken.orEmpty()
-                                                val refreshToken = loginData?.tokens?.refreshToken.orEmpty()
-                                                if (accessToken.isBlank()) {
-                                                    Log.d("TAG", "ContactDetailsScreen_profileApi_loginSuccess_butTokenMissing")
-                                                    snackbarManager.showError("Unable to continue. Please login again.")
-                                                    navController.navigate(Route.Login.route)
-                                                    return@login
-                                                }
-
-                                                PrefUtils.save(Constants.TAG_ACCESS_TOKEN, accessToken)
-                                                PrefUtils.save(Constants.TAG_REFRESH_TOKEN, refreshToken)
-                                                PrefUtils.save(Constants.TAG_LOGIN, Constants.LOGIN_USER)
-                                                TokenManager.accessToken = accessToken
-                                                TokenManager.refreshToken = refreshToken
-                                                Log.d("TAG", "ContactDetailsScreen_profileApi_loginSuccess: token saved")
-                                                callUpdateProfile(accessToken)
-                                            }
-
-                                            is ApiResult.Error -> {
-                                                Log.d("TAG", "ContactDetailsScreen_profileApi_loginError: ${loginResult.message}")
-                                                snackbarManager.showError(loginResult.message)
-                                            }
-                                        }
-                                    }
-                                }
+                                return@PrimaryRoundButton
                             }
+                            if (selectedCountryPhoneCode.isBlank()) {
+                                scope.launch { snackbarManager.showError("Kindly select phone code") }
+                                return@PrimaryRoundButton
+                            }
+                            ensureTokenThenSendOtp()
                         }
                         AppSpacerV(20)
                     }

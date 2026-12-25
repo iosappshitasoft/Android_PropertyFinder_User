@@ -37,8 +37,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
+import com.app.propertyfinder.api.TokenManager
+import com.app.propertyfinder.api.network.ApiResult
+import com.app.propertyfinder.api.viewmodel.AuthViewModel
 import com.app.propertyfinder.R
 import com.app.propertyfinder.navigation.Route
 import com.app.propertyfinder.ui.components.AppIcon
@@ -96,6 +100,7 @@ fun WelcomeScreen(navController: NavController) {
 
     val webClientId = stringResource(R.string.google_client_id)
     val credentialManager = CredentialManager.create(context)
+    val authViewModel: AuthViewModel = hiltViewModel()
 
     Scaffold(
         snackbarHost = {
@@ -279,16 +284,51 @@ fun WelcomeScreen(navController: NavController) {
                                                     }
                                                 }
 
-                                                navController.currentBackStackEntry?.savedStateHandle?.apply {
-                                                    set("contactFlow", "google")
-                                                    set("email", email)
-                                                    set("firstName", firstName)
-                                                    set("lastName", lastName)
-                                                    set("idToken", idToken)
-                                                    set("googlePhone", phoneNumber.orEmpty())
-                                                    set("userJson", userJsonObj.toString())
+                                                authViewModel.googleLogin(
+                                                    token = idToken,
+                                                    email = email,
+                                                    firstName = firstName,
+                                                    lastName = lastName,
+                                                    user = buildMap {
+                                                        for (key in userJsonObj.keys()) {
+                                                            if (!userJsonObj.isNull(key)) {
+                                                                put(key, userJsonObj.get(key))
+                                                            }
+                                                        }
+                                                    }
+                                                ) { response ->
+                                                    when (response) {
+                                                        is ApiResult.Success -> {
+                                                            val loginData = response.body.data
+                                                            val accessToken = loginData?.resolvedAccessToken().orEmpty()
+                                                            val refreshToken = loginData?.resolvedRefreshToken().orEmpty()
+                                                            PrefUtils.save(Constants.TAG_ACCESS_TOKEN, accessToken)
+                                                            PrefUtils.save(Constants.TAG_REFRESH_TOKEN, refreshToken)
+                                                            PrefUtils.save(Constants.TAG_LOGIN, Constants.LOGIN_USER)
+                                                            TokenManager.accessToken = accessToken
+                                                            TokenManager.refreshToken = refreshToken
+                                                            if (loginData?.user?.isPhoneVerified == true) {
+                                                                navController.navigate(Route.HomeLanding.route) {
+                                                                    popUpTo(navController.graph.id) { inclusive = true }
+                                                                }
+                                                            } else {
+                                                                navController.currentBackStackEntry?.savedStateHandle?.apply {
+                                                                    set("contactFlow", "google")
+                                                                    set("email", email)
+                                                                    set("firstName", firstName)
+                                                                    set("lastName", lastName)
+                                                                    set("idToken", idToken)
+                                                                    set("googlePhone", phoneNumber.orEmpty())
+                                                                    set("userJson", userJsonObj.toString())
+                                                                }
+                                                                navController.navigate(Route.Contact_Details.route)
+                                                            }
+                                                        }
+                                                        is ApiResult.Error -> {
+                                                            Toast.makeText(context, response.message, Toast.LENGTH_LONG).show()
+                                                        }
+                                                    }
                                                 }
-                                                navController.navigate(Route.Contact_Details.route)
 
                                             } else {
                                                 Toast.makeText(context, "Unexpected credential type", Toast.LENGTH_LONG).show()

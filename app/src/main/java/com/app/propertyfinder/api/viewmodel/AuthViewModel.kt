@@ -191,6 +191,56 @@ class AuthViewModel @Inject constructor(private val repository: ApiRepository) :
         _verifyOtpState.value = UiState()
     }
 
+    fun sendPhoneOtp(
+        token: String,
+        request: HashMap<String, Any>,
+        onResult: (ApiResult<ApiEnvelope<SentOtpResponse>>) -> Unit
+    ) {
+        viewModelScope.launch {
+            _sendOtpState.value = UiState(isLoading = true)
+            when (val result = repository.sendPhoneOtp(token, request)) {
+                is ApiResult.Success -> {
+                    _sendOtpState.value = UiState(isLoading = false, data = result.body, code = result.code)
+                    onResult(result)
+                }
+                is ApiResult.Error -> {
+                    _sendOtpState.value = UiState(
+                        isLoading = false,
+                        errorMessage = result.message,
+                        code = result.code,
+                        rawErrorBody = result.rawBody
+                    )
+                    onResult(result)
+                }
+            }
+        }
+    }
+
+    fun verifyPhoneOtp(
+        token: String,
+        request: HashMap<String, Any>,
+        onResult: (ApiResult<ApiEnvelope<ProfileData>>) -> Unit
+    ) {
+        viewModelScope.launch {
+            _verifyOtpState.value = UiState(isLoading = true)
+            when (val result = repository.verifyPhoneOtp(token, request)) {
+                is ApiResult.Success -> {
+                    _verifyOtpState.value = UiState(isLoading = false, code = result.code)
+                    onResult(result)
+                }
+                is ApiResult.Error -> {
+                    _verifyOtpState.value = UiState(
+                        isLoading = false,
+                        errorMessage = result.message,
+                        code = result.code,
+                        rawErrorBody = result.rawBody
+                    )
+                    onResult(result)
+                }
+            }
+        }
+    }
+
     /*Reset password api*/
     private val _resetPassState = MutableStateFlow(UiState<ApiEnvelope<VerifyOtpResponse>>())
     val resetPasswordState: StateFlow<UiState<ApiEnvelope<VerifyOtpResponse>>> = _resetPassState.asStateFlow()

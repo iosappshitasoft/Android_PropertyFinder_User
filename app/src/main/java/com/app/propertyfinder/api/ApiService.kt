@@ -80,6 +80,18 @@ interface ApiService {
     @POST("auth/users/verify-otp")
     suspend fun verifyOtp(@Body request: Map<String, @JvmSuppressWildcards Any>): Response<ApiEnvelope<VerifyOtpResponse>>
 
+    @POST("users/send-phone-otp")
+    suspend fun sendPhoneOtp(
+        @Header("Authorization") token: String,
+        @Body request: Map<String, @JvmSuppressWildcards Any>
+    ): Response<ApiEnvelope<SentOtpResponse>>
+
+    @POST("users/verify-phone-otp")
+    suspend fun verifyPhoneOtp(
+        @Header("Authorization") token: String,
+        @Body request: Map<String, @JvmSuppressWildcards Any>
+    ): Response<ApiEnvelope<ProfileData>>
+
     @POST("auth/users/reset-password")
     suspend fun resetPassword(@Body request: Map<String, @JvmSuppressWildcards Any>): Response<ApiEnvelope<VerifyOtpResponse>>
 

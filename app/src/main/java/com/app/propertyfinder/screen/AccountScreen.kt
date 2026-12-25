@@ -441,7 +441,7 @@ fun AccountScreen(navController: NavHostController) {
                                 TokenManager.accessToken = ""
                                 TokenManager.refreshToken = ""
                                 navController.navigate(Route.Welcome.route) {
-                                    popUpTo(Route.Home.route) { inclusive = true }
+                                    popUpTo(navController.graph.id) { inclusive = true }
                                 }
                                 navController.navigate(Route.Login.route)
                             } else {
@@ -462,7 +462,7 @@ fun AccountScreen(navController: NavHostController) {
                                             coroutineScope.launch {
                                                 delay(500)
                                                 navController.navigate(Route.Welcome.route) {
-                                                    popUpTo(Route.Home.route) { inclusive = true }
+                                                    popUpTo(navController.graph.id) { inclusive = true }
                                                 }
                                                 navController.navigate(Route.Login.route)
                                             }
